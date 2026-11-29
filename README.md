@@ -1,2 +1,76 @@
-# Db-Scaffolder
-Genera scripts sql de la base de datos indicada para su uso en pruebas de integracion u otros.
+# DbScaffolder
+
+DbScaffolder genera scripts DDL de una base de datos de referencia para preparar bases de prueba, por ejemplo, en pruebas de integración. También puede extraer datos de tablas de catálogo seleccionadas. La herramienta admite **SQL Server** y **PostgreSQL** y solo lee de la base de referencia; para SQL Server solicita además una conexión de solo lectura.
+
+## Descargar
+
+Descarga el archivo correspondiente a tu sistema operativo desde [Releases](https://github.com/Erdu-EC/Db-Scaffolder/releases):
+
+- Windows x64: `DbScaffolder-win-x64.zip`
+- Linux x64: `DbScaffolder-linux-x64.tar.gz`
+
+Son publicaciones autocontenidas: no necesitas instalar .NET. Descomprime el archivo y ejecuta `DbScaffolder.exe` en Windows o `./DbScaffolder` en Linux.
+
+## Configurar
+
+Crea un archivo `schema.manifest.json`. Las rutas del manifiesto son relativas a su ubicación. Este ejemplo selecciona una tabla de aplicación y una tabla pequeña de catálogo:
+
+```json
+{
+  "databaseEngine": "SqlServer",
+  "connectionString": "Name=Integration",
+  "appSettings": [
+    "appsettings.json",
+    "appsettings.Development.json"
+  ],
+  "outputDir": "generated",
+  "databaseObjects": {
+    "Sales": ["Order"]
+  },
+  "seedData": {
+    "Reference": ["OrderStatus"]
+  },
+  "followForeignKeys": false,
+  "includeTriggers": true
+}
+```
+
+Configura `ConnectionStrings:Integration` en esos archivos `appsettings` o define `ConnectionStrings__Integration` en el entorno. La variable de entorno tiene prioridad; si más de un archivo define la cadena, gana el último de la lista. También puedes poner la cadena directamente en `connectionString`; las variables con formato `%NOMBRE_VARIABLE%` se expanden. Evita guardar credenciales en el manifiesto o en el control de versiones.
+
+`databaseEngine` debe ser `SqlServer` o `Postgres`. Declara al menos un objeto entre `databaseObjects`, `seedData` y los objetos enumerados en `scaffoldConfig`. Para validar la configuración y las opciones disponibles, consulta [`schema.manifest.schema.json`](schema.manifest.schema.json).
+
+### Selección de objetos
+
+- `databaseObjects` indica por esquema las tablas o vistas que usa directamente tu aplicación. Sus dependencias se detectan automáticamente.
+- `excludeDatabaseObjects` declara objetos que ya existen en el destino. No se generan ni se recorren sus dependencias.
+- `seedData` selecciona tablas cuyos datos se exportan como scripts de inserción; está pensado para catálogos pequeños (hasta 50.000 filas por tabla). Esas tablas también se incluyen como objetos de aplicación. Las filas se ordenan según sus claves foráneas entre las tablas semilla.
+- `scaffoldConfig` acepta la ruta a un `scaffold.config.json` de EF Core. Las tablas y vistas listadas allí se añaden a los objetos de aplicación.
+- `followForeignKeys` (por defecto `false`) incluye también las tablas referenciadas por claves foráneas.
+- `includeTriggers` (por defecto `true`) incluye los triggers de las tablas y vistas seleccionadas, junto con los objetos que estos referencien.
+
+## Usar
+
+Ejecuta los comandos desde cualquier directorio; proporciona la ruta al manifiesto:
+
+```sh
+# Ver qué objetos se generarían, sin escribir archivos
+DbScaffolder plan --manifest path/to/schema.manifest.json
+
+# Generar o sincronizar los scripts
+DbScaffolder extract --manifest path/to/schema.manifest.json
+
+# Comprobar si los scripts existentes están actualizados
+DbScaffolder check --manifest path/to/schema.manifest.json
+```
+
+En Windows reemplaza `DbScaffolder` por `DbScaffolder.exe`. `extract` crea o actualiza los archivos y elimina únicamente los archivos generados que ya no correspondan a la configuración. La salida se organiza así:
+
+```text
+generated/
+├── schema/
+│   ├── app/            # objetos declarados por el proyecto
+│   └── dependencies/   # dependencias encontradas
+└── seeds/              # datos de las tablas de seedData
+```
+
+`check` no modifica archivos y devuelve el código de salida `1` si encuentra diferencias; sirve para comprobar los scripts en CI. `plan` muestra el plan sin leer las definiciones de los objetos ni escribir archivos. Usa `--help` para ver la ayuda, `-m` como forma corta de `--manifest` y `--color auto|always|never` para controlar el color de la salida.

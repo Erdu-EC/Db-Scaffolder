@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <PublishAot>false</PublishAot>
+        <IsAotCompatible>false</IsAotCompatible>
+        <InvariantGlobalization>false</InvariantGlobalization>
+        <NoWarn>$(NoWarn);CA1707</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="TUnit"/>
+        <PackageReference Include="Testcontainers.MsSql"/>
+        <PackageReference Include="Testcontainers.PostgreSql"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\DbScaffolder.Core\DbScaffolder.Core.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.SqlServer\DbScaffolder.SqlServer.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.Postgres\DbScaffolder.Postgres.csproj"/>
+    </ItemGroup>
+
+</Project>

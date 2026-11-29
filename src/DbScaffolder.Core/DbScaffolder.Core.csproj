@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Núcleo puro: modelo, planificación y contratos de los motores; no referencia clientes de base de datos. -->
+  <PropertyGroup>
+    <RootNamespace>DbScaffolder</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- El ensamblado CLI expone tipos internos a los proveedores y tests. -->
+    <InternalsVisibleTo Include="DbScaffolder" />
+    <InternalsVisibleTo Include="DbScaffolder.Tests" />
+    <InternalsVisibleTo Include="DbScaffolder.IntegrationTests" />
+    <InternalsVisibleTo Include="DbScaffolder.SqlServer" />
+    <InternalsVisibleTo Include="DbScaffolder.Postgres" />
+  </ItemGroup>
+
+</Project>

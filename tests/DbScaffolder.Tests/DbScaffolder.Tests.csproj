@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <PublishAot>false</PublishAot>
+        <IsAotCompatible>false</IsAotCompatible>
+        <NoWarn>$(NoWarn);CA1707</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="TUnit"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\DbScaffolder.Core\DbScaffolder.Core.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.SqlServer\DbScaffolder.SqlServer.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.Postgres\DbScaffolder.Postgres.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.Cli\DbScaffolder.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+      <EditorConfigFiles Remove=".editorconfig" />
+    </ItemGroup>
+
+</Project>

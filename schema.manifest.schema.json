@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DbScaffolder manifest",
+  "description": "Defines which database objects a project uses and where their DDL scripts (and seed data) are generated. Paths are relative to the manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["databaseEngine", "connectionString", "outputDir"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "databaseEngine": {
+      "type": "string",
+      "enum": ["SqlServer", "Postgres"],
+      "description": "Database engine to scaffold."
+    },
+    "connectionString": {
+      "type": "string",
+      "description": "Reference database. Either a connection string (%VAR% environment variables are expanded) or 'Name=<key>' to read ConnectionStrings:<key> from 'appSettings' (the ConnectionStrings__<key> environment variable wins). The tool only performs read operations; SQL Server connections also set ApplicationIntent=ReadOnly."
+    },
+    "appSettings": {
+      "type": "array",
+      "description": "appsettings files used to resolve 'Name=<key>', in increasing priority. Missing files are skipped.",
+      "items": { "type": "string" }
+    },
+    "outputDir": {
+      "type": "string",
+      "description": "Folder that contains the output: schema/ (app/ with the objects you declare and dependencies/ with everything they need, one file per object) and seeds/ (the data of the tables listed in 'seedData'). Each is synchronized on its own."
+    },
+    "databaseObjects": {
+      "type": "object",
+      "description": "Objects the project uses directly, by schema: { \"GL\": [\"Journal\"] }. They are the starting point: the objects they depend on are added automatically and written under dependencies/. Together with 'seedData' and the entities of 'scaffoldConfig' there must be at least one object.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
+    "excludeDatabaseObjects": {
+      "type": "object",
+      "description": "Objects that already exist in the target database (created by other means), by schema: { \"Core\": [\"Branch\"] }. They are not generated and their dependencies are not followed.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
+    "seedData": {
+      "type": "object",
+      "description": "Tables whose data is extracted into <outputDir>/seeds, by schema: { \"Core\": [\"Setup\"] }. Meant for small catalog tables the application needs populated (at most 50,000 rows each). The tables are also generated as declared objects. Rows are inserted parents first, following the foreign keys between seed tables.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scaffoldConfig": {
+      "type": "string",
+      "description": "EF Core scaffold.config.json. Every table and view it lists is added to the declared database objects, so it is generated under app/ (together with its dependencies)."
+    },
+    "followForeignKeys": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also generate the tables that foreign keys point to. By default those foreign keys are omitted, which keeps the schema small."
+    },
+    "includeTriggers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Generate the triggers of the selected tables and views (and what they reference)."
+    }
+  }
+}

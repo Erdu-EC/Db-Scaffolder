@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DbScaffolder</AssemblyName>
+    <RootNamespace>DbScaffolder</RootNamespace>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+
+    <InvariantGlobalization>false</InvariantGlobalization>
+
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Excepciones de análisis de dependencias de terceros al publicar con AOT:
+         IL2026: SqlClient usa configuración/reflexión para descubrir proveedores de autenticación; el trimming puede afectar esas rutas dinámicas.
+         IL2104: SqlClient y ConfigurationManager contienen código que el análisis de trimming no puede garantizar que sea seguro.
+         IL3053: SqlClient.Extensions.Abstractions presenta limitaciones de compatibilidad con AOT.
+         Se conservan como advertencias; los avisos del código propio siguen sujetos a TreatWarningsAsErrors. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026;IL2104;IL3053</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DbScaffolder.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DbScaffolder.Core\DbScaffolder.Core.csproj" />
+    <ProjectReference Include="..\DbScaffolder.SqlServer\DbScaffolder.SqlServer.csproj" />
+    <ProjectReference Include="..\DbScaffolder.Postgres\DbScaffolder.Postgres.csproj" />
+  </ItemGroup>
+
+</Project>

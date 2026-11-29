@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DbScaffolder.Cli/DbScaffolder.csproj" />
+    <Project Path="src/DbScaffolder.Core/DbScaffolder.Core.csproj" />
+    <Project Path="src/DbScaffolder.Postgres/DbScaffolder.Postgres.csproj" />
+    <Project Path="src/DbScaffolder.SqlServer/DbScaffolder.SqlServer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DbScaffolder.IntegrationTests/DbScaffolder.IntegrationTests.csproj" />
+    <Project Path="tests/DbScaffolder.Tests/DbScaffolder.Tests.csproj" />
+  </Folder>
+</Solution>
