@@ -10,7 +10,7 @@ internal enum Command
 internal sealed record CommandLine(Command Command, string ManifestPath, ColorMode Color = ColorMode.Auto)
 {
     public const string Usage = """
-        Usage: DbScaffolder <command> --manifest <path>
+        Usage: DbScaffolder <command> [--manifest <path>]
 
         Commands:
           extract   Generate the scripts into the manifest's outputDir (adds, updates and removes generated files).
@@ -18,7 +18,7 @@ internal sealed record CommandLine(Command Command, string ManifestPath, ColorMo
           plan      Show the objects that would be generated and why, without reading definitions or writing files.
 
         Options:
-          -m, --manifest <path>   Path to schema.manifest.json.
+          -m, --manifest <path>   Path to schema.manifest.json (default: ./schema.manifest.json).
           --color <mode>          auto (default: only on a terminal, honors NO_COLOR), always or never.
           -h, --help              Show this help.
 
@@ -68,11 +68,6 @@ internal sealed record CommandLine(Command Command, string ManifestPath, ColorMo
             }
         }
 
-        if (manifest is null)
-        {
-            throw new ArgumentException("The --manifest option is required.");
-        }
-
-        return new CommandLine(command, manifest, color);
+        return new CommandLine(command, manifest ?? "schema.manifest.json", color);
     }
 }

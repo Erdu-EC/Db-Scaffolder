@@ -17,6 +17,14 @@ internal sealed class CommandLineTests
     }
 
     [Test]
+    public async Task Parse_ManifestIsOmitted_UsesManifestInCurrentDirectory()
+    {
+        var commandLine = CommandLine.Parse(["extract"]);
+
+        await Assert.That(commandLine).IsEqualTo(new CommandLine(Command.Extract, "schema.manifest.json"));
+    }
+
+    [Test]
     [Arguments("always", ColorMode.Always)]
     [Arguments("NEVER", ColorMode.Never)]
     [Arguments("auto", ColorMode.Auto)]
@@ -42,8 +50,8 @@ internal sealed class CommandLineTests
 
     [Test]
     [Arguments("generate", "--manifest", "m.json")]
-    [Arguments("extract")]
     [Arguments("extract", "--manifest")]
+    [Arguments("extract", "--manifest", "m.json", "--schema", "custom.json")]
     [Arguments("extract", "--manifest", "m.json", "--force")]
     [Arguments("extract", "--manifest", "m.json", "--color", "rainbow")]
     [Arguments("extract", "--manifest", "m.json", "--color")]

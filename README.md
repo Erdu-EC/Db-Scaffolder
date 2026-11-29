@@ -50,11 +50,11 @@ Configura `ConnectionStrings:Integration` en esos archivos `appsettings` o defin
 
 ## Usar
 
-Ejecuta los comandos desde cualquier directorio; proporciona la ruta al manifiesto:
+Ejecuta los comandos desde cualquier directorio. Si no indicas `--manifest`, la CLI usa `schema.manifest.json` en el directorio actual; también puedes indicar otra ruta:
 
 ```sh
 # Ver qué objetos se generarían, sin escribir archivos
-DbScaffolder plan --manifest path/to/schema.manifest.json
+DbScaffolder plan
 
 # Generar o sincronizar los scripts
 DbScaffolder extract --manifest path/to/schema.manifest.json
@@ -63,7 +63,7 @@ DbScaffolder extract --manifest path/to/schema.manifest.json
 DbScaffolder check --manifest path/to/schema.manifest.json
 ```
 
-En Windows reemplaza `DbScaffolder` por `DbScaffolder.exe`. `extract` crea o actualiza los archivos y elimina únicamente los archivos generados que ya no correspondan a la configuración. La salida se organiza así:
+En Windows reemplaza `DbScaffolder` por `DbScaffolder.exe`. `-m` es la forma corta de `--manifest`. `extract` crea o actualiza los archivos y elimina únicamente los archivos generados que ya no correspondan a la configuración. La salida se organiza así:
 
 ```text
 generated/
