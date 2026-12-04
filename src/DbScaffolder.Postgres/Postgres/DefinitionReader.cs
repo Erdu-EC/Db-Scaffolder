@@ -45,7 +45,8 @@ internal sealed class DefinitionReader(NpgsqlConnection connection)
         }
 
         await ReadModulesAsync(objects.Where(obj => obj.IsModule).ToList(), details, cancellationToken);
-        await ReadSequencesAsync(objects.Where(obj => obj.Kind == DbObjectKind.Sequence).ToList(), details, cancellationToken);
+        await ReadSequencesAsync(objects.Where(obj => obj.Kind == DbObjectKind.Sequence).ToList(), details,
+            cancellationToken);
         await ReadUserTypesAsync(
             objects.Where(obj => obj.Kind == DbObjectKind.AliasType).ToList(),
             details,
@@ -89,7 +90,9 @@ internal sealed class DefinitionReader(NpgsqlConnection connection)
                         reader.GetBoolean(4),
                         identity.Length == 0 ? null : new IdentityDefinition("1", "1"),
                         computed,
-                        Default: defaultExpression is null ? null : new DefaultDefinition(string.Empty, defaultExpression)));
+                        Default: defaultExpression is null
+                            ? null
+                            : new DefaultDefinition(string.Empty, defaultExpression)));
             },
             cancellationToken,
             ("ids", ids.ToArray()));
@@ -160,7 +163,9 @@ internal sealed class DefinitionReader(NpgsqlConnection connection)
 
             var kind = first.IsPrimary
                 ? IndexKind.PrimaryKey
-                : first.ConstraintType == "u" ? IndexKind.UniqueConstraint : IndexKind.Index;
+                : first.ConstraintType == "u"
+                    ? IndexKind.UniqueConstraint
+                    : IndexKind.Index;
             var definition = new IndexDefinition(
                 first.Name,
                 kind,
@@ -308,7 +313,7 @@ internal sealed class DefinitionReader(NpgsqlConnection connection)
             """,
             reader => (
                 Id: reader.GetInt32(0),
-                Kind: reader.GetString(1),
+                Kind: reader.GetChar(1),
                 BaseType: reader.GetString(2),
                 IsNullable: reader.GetBoolean(3),
                 EnumValues: reader.GetFieldValue<string[]>(4)),
@@ -333,8 +338,8 @@ internal sealed class DefinitionReader(NpgsqlConnection connection)
             details.AliasTypes[DbObjectId.Type(type.Id)] = new AliasTypeDefinition(
                 type.BaseType,
                 type.IsNullable,
-                checksByType[type.Id].ToList(),
-                type.Kind == "e" ? type.EnumValues : null);
+                [.. checksByType[type.Id]],
+                type.Kind == 'e' ? type.EnumValues : null);
         }
     }
 
