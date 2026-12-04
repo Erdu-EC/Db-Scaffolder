@@ -25,20 +25,44 @@ internal static class StartupProjectConfiguration
 
         try
         {
+            var startupAssembly = loadContext.LoadFromAssemblyPath(assemblyPath);
             var previousDirectory = Environment.CurrentDirectory;
             var previousAspNetCoreEnvironment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
             var previousDotnetEnvironment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+            var previousAspNetCoreApplicationName = Environment.GetEnvironmentVariable("ASPNETCORE_APPLICATIONNAME");
+            var previousDotnetApplicationName = Environment.GetEnvironmentVariable("DOTNET_APPLICATIONNAME");
+            var applicationName = previousDotnetApplicationName
+                ?? previousAspNetCoreApplicationName
+                ?? startupAssembly.GetName().Name
+                ?? throw new ConfigurationException($"Could not determine application name for {projectPath}.");
 
             try
             {
-                if (previousAspNetCoreEnvironment is null && previousDotnetEnvironment is null)
+                var environmentName = previousAspNetCoreEnvironment
+                    ?? previousDotnetEnvironment
+                    ?? "Development";
+
+                if (previousAspNetCoreEnvironment is null)
                 {
-                    Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
-                    Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", "Development");
+                    Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", environmentName);
+                }
+
+                if (previousDotnetEnvironment is null)
+                {
+                    Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", environmentName);
+                }
+
+                if (previousAspNetCoreApplicationName is null)
+                {
+                    Environment.SetEnvironmentVariable("ASPNETCORE_APPLICATIONNAME", applicationName);
+                }
+
+                if (previousDotnetApplicationName is null)
+                {
+                    Environment.SetEnvironmentVariable("DOTNET_APPLICATIONNAME", applicationName);
                 }
 
                 Environment.CurrentDirectory = projectDirectory;
-                var startupAssembly = loadContext.LoadFromAssemblyPath(assemblyPath);
                 var services = StartupHostFactory.CreateServiceProvider(startupAssembly);
 
                 try
@@ -55,7 +79,6 @@ internal static class StartupProjectConfiguration
                     var indexer = configurationType.GetProperty("Item", [typeof(string)])
                         ?? throw new ConfigurationException(
                             $"IConfiguration from startup project {projectPath} has no string indexer.");
-
                     return (string?)indexer.GetValue(configuration, [key])
                         ?? (string?)indexer.GetValue(configuration, [$"ConnectionStrings:{key}"])
                         ?? throw new ConfigurationException(
@@ -71,6 +94,8 @@ internal static class StartupProjectConfiguration
                 Environment.CurrentDirectory = previousDirectory;
                 Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousAspNetCoreEnvironment);
                 Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", previousDotnetEnvironment);
+                Environment.SetEnvironmentVariable("ASPNETCORE_APPLICATIONNAME", previousAspNetCoreApplicationName);
+                Environment.SetEnvironmentVariable("DOTNET_APPLICATIONNAME", previousDotnetApplicationName);
             }
         }
         catch (ConfigurationException)

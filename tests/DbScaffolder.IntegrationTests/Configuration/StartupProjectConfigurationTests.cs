@@ -61,6 +61,57 @@ public sealed class StartupProjectConfigurationTests
     }
 
     [Test]
+    [NotInParallel]
+    public async Task Load_NamedConnectionStringUsesStartupHostUserSecrets_ReturnsConfiguredValue()
+    {
+        using var directory = new TemporaryDirectory();
+        var secretsDirectory = OperatingSystem.IsWindows()
+            ? Path.Combine(directory.Path, "Microsoft", "UserSecrets", "DbScaffolder.StartupFixture")
+            : Path.Combine(directory.Path, ".microsoft", "usersecrets", "DbScaffolder.StartupFixture");
+        Directory.CreateDirectory(secretsDirectory);
+        File.WriteAllText(
+            Path.Combine(secretsDirectory, "secrets.json"),
+            """{"ConnectionStrings":{"StartupUserSecret":"Host=secrets;Database=Fixture"}}""");
+        var manifestPath = WriteManifest(directory.Path, "Name=StartupUserSecret", StartupProjectPath.Fixture);
+        var previousAppData = Environment.GetEnvironmentVariable("APPDATA");
+        var previousHome = Environment.GetEnvironmentVariable("HOME");
+        var previousAspNetCoreEnvironment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        var previousDotnetEnvironment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+        var previousAspNetCoreApplicationName = Environment.GetEnvironmentVariable("ASPNETCORE_APPLICATIONNAME");
+        var previousDotnetApplicationName = Environment.GetEnvironmentVariable("DOTNET_APPLICATIONNAME");
+
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Environment.SetEnvironmentVariable("APPDATA", directory.Path);
+            }
+            else
+            {
+                Environment.SetEnvironmentVariable("HOME", directory.Path);
+            }
+
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
+            Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", "Development");
+            Environment.SetEnvironmentVariable("ASPNETCORE_APPLICATIONNAME", null);
+            Environment.SetEnvironmentVariable("DOTNET_APPLICATIONNAME", null);
+
+            var connectionString = ManifestLoader.Load(manifestPath, NoEnvironment).ConnectionString;
+
+            await Assert.That(connectionString).IsEqualTo("Host=secrets;Database=Fixture");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("APPDATA", previousAppData);
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousAspNetCoreEnvironment);
+            Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", previousDotnetEnvironment);
+            Environment.SetEnvironmentVariable("ASPNETCORE_APPLICATIONNAME", previousAspNetCoreApplicationName);
+            Environment.SetEnvironmentVariable("DOTNET_APPLICATIONNAME", previousDotnetApplicationName);
+        }
+    }
+
+    [Test]
     public async Task Load_EnvironmentOverrideSkipsStartupProjectAndDotnetSdk_UsesEnvironmentValue()
     {
         using var directory = new TemporaryDirectory();
