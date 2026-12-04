@@ -25,7 +25,8 @@ internal sealed record ScaffoldManifest
     public required string ConnectionString { get; init; }
 
     /// <summary>
-    /// Proyecto de inicio cuya configuración resuelve <c>Name=</c>.
+    /// Proyecto de inicio cuya configuración resuelve <c>Name=</c>. En el comando <c>scaffold</c> tiene prioridad
+    /// sobre el proyecto de inicio de cada configuración; si se omite, se usa el de esa configuración.
     /// </summary>
     public string? StartupProject { get; set; }
 

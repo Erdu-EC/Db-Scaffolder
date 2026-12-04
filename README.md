@@ -81,7 +81,7 @@ Si tu aplicación usa EF Core, puedes pedir a DbScaffolder que genere también l
 }
 ```
 
-`projectPath` indica el proyecto donde se guardará el código generado y `startupProject` el proyecto de inicio de la aplicación. Ambas rutas son relativas al manifiesto; `outputDir` y `contextDir` son carpetas dentro del proyecto indicado por `projectPath`. En `schemas`, especifica las tablas que quieres generar. Si omites `schemas` o lo dejas vacío, se seleccionan todas las tablas y vistas de la base; una lista de tablas vacía para un esquema selecciona todo ese esquema.
+`projectPath` indica el proyecto donde se guardará el código generado y `startupProject` el proyecto de inicio que usa `dotnet ef`. Ambas rutas son relativas al manifiesto; `outputDir` y `contextDir` son carpetas dentro del proyecto indicado por `projectPath`. Para resolver `connectionString` con `Name=`, DbScaffolder usa primero el `startupProject` global del manifiesto; si no está definido, usa el `startupProject` de esta configuración. Así puedes resolver la conexión desde un AppHost de Aspire y mantener el proyecto API como startup de EF. En `schemas`, especifica las tablas que quieres generar. Si omites `schemas` o lo dejas vacío, se seleccionan todas las tablas y vistas de la base; una lista de tablas vacía para un esquema selecciona todo ese esquema.
 
 Ejecuta `scaffold` para generar solo el código EF Core:
 

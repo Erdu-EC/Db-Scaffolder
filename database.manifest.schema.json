@@ -20,7 +20,7 @@
     },
     "startupProject": {
       "type": "string",
-      "description": "Ruta opcional al proyecto de inicio (.csproj), relativa al manifiesto. Se usa para resolver Name=<clave> cuando no existe la variable ConnectionStrings__<clave>. DbScaffolder construye el proyecto y obtiene IConfiguration al construir el host, sin iniciarlo. Este caso requiere el SDK de .NET; una cadena literal o una variable de entorno no lo requieren."
+      "description": "Ruta opcional al proyecto de inicio (.csproj), relativa al manifiesto. Se usa para resolver Name=<clave> cuando no existe la variable ConnectionStrings__<clave>. En el comando scaffold tiene prioridad sobre el startupProject de cada configuración; si se omite, se usa el startupProject de esa configuración. DbScaffolder construye el proyecto y obtiene IConfiguration al construir el host, sin iniciarlo. Este caso requiere el SDK de .NET; una cadena literal o una variable de entorno no lo requieren."
     },
     "outputDir": {
       "type": "string",
@@ -71,7 +71,7 @@
           "startupProject": {
             "type": "string",
             "minLength": 1,
-            "description": "Ruta al proyecto de inicio o a su archivo .csproj, relativa al manifiesto."
+            "description": "Ruta al proyecto de inicio o a su archivo .csproj, relativa al manifiesto. Se usa para dotnet ef; también resuelve Name=<clave> solo si el startupProject global del manifiesto no está definido."
           },
           "outputDir": {
             "type": "string",

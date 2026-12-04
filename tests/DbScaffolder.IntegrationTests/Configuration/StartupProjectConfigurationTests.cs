@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using DbScaffolder.Cli;
 using DbScaffolder.Common;
 using DbScaffolder.Configuration;
 using DbScaffolder.IntegrationTests.Infrastructure;
@@ -8,6 +10,45 @@ namespace DbScaffolder.IntegrationTests.Configuration;
 [Category("Integration")]
 public sealed class StartupProjectConfigurationTests
 {
+    [Test]
+    public async Task Scaffold_ResolvesConnectionFromManifestStartupProject_UsesConfigurationStartupProjectForEf()
+    {
+        using var directory = new TemporaryDirectory();
+        var manifestPath = Path.Combine(directory.Path, "database.manifest.json");
+        var processRunner = new CapturingDotnetEfProcessRunner();
+        var startupProject = System.Text.Json.JsonSerializer.Serialize(StartupProjectPath.Fixture);
+        File.WriteAllText(manifestPath, $$"""
+            {
+              "databaseEngine": "Postgres",
+              "connectionString": "Name=Fixture",
+              "startupProject": {{startupProject}},
+              "outputDir": "generated",
+              "scaffold": [
+                {
+                  "name": "API",
+                  "projectPath": "src/Infrastructure/Infrastructure.csproj",
+                  "startupProject": "src/Api/Api.csproj",
+                  "outputDir": "Generated",
+                  "contextDir": "Generated",
+                  "contextName": "DatabaseContext"
+                }
+              ]
+            }
+            """);
+
+        var exitCode = await new EfScaffoldRunner(
+            TextWriter.Null,
+            TextWriter.Null,
+            processRunner,
+            NoEnvironment).RunAsync(manifestPath, CancellationToken.None);
+
+        await Assert.That(exitCode).IsEqualTo(0);
+        var arguments = processRunner.StartInfo!.ArgumentList;
+        await Assert.That(arguments[3]).IsEqualTo("Server=host;Database=Fixture");
+        await Assert.That(arguments[arguments.IndexOf("--startup-project") + 1])
+            .IsEqualTo(Path.GetFullPath("src/Api/Api.csproj", directory.Path));
+    }
+
     [Test]
     public async Task Load_NamedConnectionStringUsesStartupHostConfiguration_ReturnsConfiguredValue()
     {
@@ -75,5 +116,18 @@ public sealed class StartupProjectConfigurationTests
     private static string? NoEnvironment(string name)
     {
         return null;
+    }
+
+    private sealed class CapturingDotnetEfProcessRunner : IDotnetEfProcessRunner
+    {
+        public ProcessStartInfo? StartInfo { get; private set; }
+
+        public Task<DotnetEfProcessResult> RunAsync(
+            ProcessStartInfo startInfo,
+            CancellationToken cancellationToken)
+        {
+            StartInfo = startInfo;
+            return Task.FromResult(new DotnetEfProcessResult(0, "", ""));
+        }
     }
 }

@@ -9,15 +9,18 @@ internal sealed class EfScaffoldRunner
     private readonly TextWriter _output;
     private readonly TextWriter _error;
     private readonly IDotnetEfProcessRunner _processRunner;
+    private readonly Func<string, string?> _environment;
 
     public EfScaffoldRunner(
         TextWriter output,
         TextWriter error,
-        IDotnetEfProcessRunner? processRunner = null)
+        IDotnetEfProcessRunner? processRunner = null,
+        Func<string, string?>? environment = null)
     {
         _output = output;
         _error = error;
         _processRunner = processRunner ?? new DotnetEfProcessRunner();
+        _environment = environment ?? Environment.GetEnvironmentVariable;
     }
 
     public async Task<int> RunAsync(string manifestPath, CancellationToken cancellationToken)
@@ -39,7 +42,7 @@ internal sealed class EfScaffoldRunner
             "SQLSERVER" => "Microsoft.EntityFrameworkCore.SqlServer",
             _ => throw new ConfigurationException("Unsupported database engine.")
         };
-        var connectionStringResolver = new ConnectionStringResolver(Environment.GetEnvironmentVariable);
+        var connectionStringResolver = new ConnectionStringResolver(_environment);
         var failed = false;
 
         foreach (var configuration in manifest.Scaffold)
@@ -47,7 +50,7 @@ internal sealed class EfScaffoldRunner
             cancellationToken.ThrowIfCancellationRequested();
 
             var connectionString = connectionStringResolver.Resolve(
-                manifest with { StartupProject = configuration.StartupProject },
+                manifest with { StartupProject = manifest.StartupProject ?? configuration.StartupProject },
                 baseDirectory);
             var startInfo = CreateStartInfo(
                 configuration,
