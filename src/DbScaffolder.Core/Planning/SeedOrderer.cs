@@ -75,6 +75,18 @@ internal static class SeedOrderer
         return ordered;
     }
 
+    public static IReadOnlyDictionary<DbObjectId, int> Rounds(
+        IReadOnlyList<DbObject> ordered,
+        DatabaseCatalog catalog)
+    {
+        return DependencyRoundCalculator.Calculate(
+            ordered,
+            table => table.Id,
+            table => catalog.GetForeignKeys(table.Id)
+                .Where(edge => edge.Referenced != table.Id)
+                .Select(edge => edge.Referenced));
+    }
+
     /// <summary>
     /// Avisa de las claves foráneas que sí se crean en el destino y apuntan a una tabla sin datos sembrados: si las
     /// filas de la semilla la referencian, el INSERT fallará.

@@ -18,6 +18,7 @@ internal static class ScaffoldPlanner
         var selection = DependencyResolver.Resolve(catalog, options, diagnostics);
         var ordered = ScriptOrderer.Order(selection, catalog, diagnostics);
         var seedTables = SeedOrderer.Order(seedTableNames, catalog, diagnostics);
+        var seedRounds = SeedOrderer.Rounds(seedTables, catalog);
 
         var creationIndex = new Dictionary<DbObjectId, int>(ordered.Count);
 
@@ -43,7 +44,16 @@ internal static class ScaffoldPlanner
             }
         }
 
-        var plan = new ScaffoldPlan(selection, ordered, creationIndex, hosts, omitted, seedTables);
+        var creationRounds = ScriptOrderer.Rounds(ordered, selection, catalog, hosts);
+        var plan = new ScaffoldPlan(
+            selection,
+            ordered,
+            creationIndex,
+            creationRounds,
+            hosts,
+            omitted,
+            seedTables,
+            seedRounds);
         SeedOrderer.WarnUnseededReferences(plan, catalog, diagnostics);
         return plan;
     }

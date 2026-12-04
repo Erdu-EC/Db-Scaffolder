@@ -75,6 +75,36 @@ internal static class ScriptOrderer
         return ordered;
     }
 
+    public static IReadOnlyDictionary<DbObjectId, int> Rounds(
+        IReadOnlyList<DbObject> ordered,
+        Selection selection,
+        DatabaseCatalog catalog,
+        IReadOnlyDictionary<ForeignKeyEdge, DbObjectId?> foreignKeyHosts)
+    {
+        var selectedIds = ordered.Select(obj => obj.Id).ToHashSet();
+        var foreignKeyPrerequisites = ordered.ToDictionary(obj => obj.Id, _ => new List<DbObjectId>());
+
+        foreach (var (edge, host) in foreignKeyHosts)
+        {
+            if (host is null || edge.Parent == edge.Referenced)
+            {
+                continue;
+            }
+
+            var prerequisite = edge.Parent == host ? edge.Referenced : edge.Parent;
+
+            if (selectedIds.Contains(prerequisite))
+            {
+                foreignKeyPrerequisites[host.Value].Add(prerequisite);
+            }
+        }
+
+        return DependencyRoundCalculator.Calculate(
+            ordered,
+            obj => obj.Id,
+            obj => Prerequisites(obj, selection, catalog).Concat(foreignKeyPrerequisites[obj.Id]));
+    }
+
     private static IEnumerable<DbObjectId> Prerequisites(DbObject obj, Selection selection, DatabaseCatalog catalog)
     {
         foreach (var reference in catalog.GetReferences(obj.Id))

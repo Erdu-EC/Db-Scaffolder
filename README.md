@@ -73,4 +73,6 @@ generated/
 └── seeds/              # datos de las tablas de seedData
 ```
 
+El prefijo numérico de cada archivo de esquema indica su ronda de dependencias. Los scripts de una misma ronda se distinguen por el nombre calificado del objeto. Los archivos de datos llevan el prefijo `S` (por ejemplo, `S001_App.Account.sql`) y sus rondas se calculan según sus claves foráneas.
+
 `check` no modifica archivos y devuelve el código de salida `1` si encuentra diferencias; sirve para comprobar los scripts en CI. `plan` muestra el plan sin leer las definiciones de los objetos ni escribir archivos. Usa `--help` para ver la ayuda, `-m` como forma corta de `--manifest` y `--color auto|always|never` para controlar el color de la salida.

@@ -117,7 +117,9 @@ public sealed partial class RoundTripTests(SqlServerContainer sqlServer)
         var fromSource = await GenerateAsync(source);
         var target = await sqlServer.CreateDatabaseAsync("Target");
 
-        foreach (var script in fromSource.Scripts.OrderBy(script => Path.GetFileName(script.RelativePath), StringComparer.Ordinal))
+        foreach (var script in fromSource.Scripts.OrderBy(
+                     script => Path.GetFileName(script.RelativePath),
+                     StringComparer.Ordinal))
         {
             await ExecuteBatchesAsync(target, script.Content);
         }
@@ -183,12 +185,9 @@ public sealed partial class RoundTripTests(SqlServerContainer sqlServer)
 
         await Assert.That(copied.Count).IsEqualTo(7);
         await Assert.That(copied).IsEquivalentTo(await QueryAsync(source, Rows));
-        // Las semillas van despues de los objetos y respetan el orden de insercion por FK.
         var paths = fromSource.Scripts.Select(script => script.RelativePath).ToList();
-        var objectCount = paths.Count(path => !path.StartsWith("seeds/", StringComparison.Ordinal) && !path.Contains("/schemas/", StringComparison.Ordinal));
-        var first = objectCount + 1;
         await Assert.That(string.Join(",", paths.Where(path => path.StartsWith("seeds/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)))
-            .IsEqualTo($"seeds/{first:000}_App.Parent.sql,seeds/{first + 1:000}_Ref.Status.sql,seeds/{first + 2:000}_App.Child.sql");
+            .IsEqualTo("seeds/S001_App.Parent.sql,seeds/S001_Ref.Status.sql,seeds/S002_App.Child.sql");
     }
 
     [Test]

@@ -19,7 +19,6 @@ internal static class ScriptGenerator
     {
         var ordered = plan.Ordered;
         var seedScripts = (seeds ?? []).Where(seed => seed.Batches.Count > 0).ToList();
-        var layout = new ScriptLayout(ordered.Count, seedScripts.Count);
         var foreignKeysByHost = PlaceForeignKeys(plan, details);
         var schemaScripts = new List<GeneratedScript>();
 
@@ -33,7 +32,7 @@ internal static class ScriptGenerator
         if (schemas.Count > 0)
         {
             var content = new ScriptBuilder().Batch(DdlWriter.CreateSchemas(schemas)).Build();
-            schemaScripts.Add(new GeneratedScript(layout.SchemasPath(), content));
+            schemaScripts.Add(new GeneratedScript(ScriptLayout.SchemasPath(), content));
         }
 
         for (var index = 0; index < ordered.Count; index++)
@@ -88,7 +87,9 @@ internal static class ScriptGenerator
             }
 
             var isRoot = plan.Selection.Get(obj.Id).IsRoot;
-            schemaScripts.Add(new GeneratedScript(layout.ObjectPath(obj, index, isRoot), builder.Build()));
+            schemaScripts.Add(new GeneratedScript(
+                ScriptLayout.ObjectPath(obj, plan.CreationRounds[obj.Id], isRoot),
+                builder.Build()));
         }
 
         var seedResults = new List<GeneratedScript>();
@@ -103,7 +104,7 @@ internal static class ScriptGenerator
                 builder.Batch(batch);
             }
 
-            seedResults.Add(new GeneratedScript(layout.SeedPath(seed.Name, index), builder.Build()));
+            seedResults.Add(new GeneratedScript(ScriptLayout.SeedPath(seed.Name, plan.SeedRound(seed.Name)), builder.Build()));
         }
 
         return new GenerationResult(schemaScripts, seedResults);

@@ -9,21 +9,30 @@ namespace DbScaffolder.Planning;
 internal sealed class ScaffoldPlan
 {
     private readonly IReadOnlyDictionary<ForeignKeyEdge, DbObjectId?> _foreignKeyHosts;
+    private readonly Dictionary<ObjectName, int> _seedRoundsByName;
 
     public ScaffoldPlan(
         Selection selection,
         IReadOnlyList<DbObject> ordered,
         IReadOnlyDictionary<DbObjectId, int> creationIndex,
+        IReadOnlyDictionary<DbObjectId, int> creationRounds,
         IReadOnlyDictionary<ForeignKeyEdge, DbObjectId?> foreignKeyHosts,
         IReadOnlyList<ForeignKeyEdge> omittedForeignKeys,
-        IReadOnlyList<DbObject> seedTables)
+        IReadOnlyList<DbObject> seedTables,
+        IReadOnlyDictionary<DbObjectId, int> seedRounds)
     {
         Selection = selection;
         Ordered = ordered;
         CreationIndex = creationIndex;
+        CreationRounds = creationRounds;
         _foreignKeyHosts = foreignKeyHosts;
         OmittedForeignKeys = omittedForeignKeys;
         SeedTables = seedTables;
+        SeedRounds = seedRounds;
+        _seedRoundsByName = seedTables.ToDictionary(
+            table => table.Name,
+            table => seedRounds[table.Id],
+            ObjectName.Comparer);
     }
 
     public Selection Selection { get; }
@@ -38,6 +47,8 @@ internal sealed class ScaffoldPlan
     /// </summary>
     public IReadOnlyDictionary<DbObjectId, int> CreationIndex { get; }
 
+    public IReadOnlyDictionary<DbObjectId, int> CreationRounds { get; }
+
     /// <summary>
     /// Claves foráneas de las tablas seleccionadas que no se pueden crear porque la tabla referenciada no se genera
     /// ni existe en el destino, en orden de creación de la tabla y luego del catálogo.
@@ -48,6 +59,13 @@ internal sealed class ScaffoldPlan
     /// Tablas cuyos datos se extraen, en orden de inserción.
     /// </summary>
     public IReadOnlyList<DbObject> SeedTables { get; }
+
+    public IReadOnlyDictionary<DbObjectId, int> SeedRounds { get; }
+
+    public int SeedRound(ObjectName table)
+    {
+        return _seedRoundsByName[table];
+    }
 
     /// <summary>
     /// Script (objeto) donde va la clave foránea, o <c>null</c> si se omite. Las claves del catálogo ya están

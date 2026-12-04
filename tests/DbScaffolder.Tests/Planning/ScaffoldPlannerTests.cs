@@ -35,6 +35,22 @@ public sealed class ScaffoldPlannerTests
     }
 
     [Test]
+    public async Task Create_CalculatesRoundsFromDependencyDepth_ProducesExpectedResult()
+    {
+        var builder = new TestCatalog();
+        var view = builder.View("App.Summary");
+        var table = builder.Table("App.Account");
+        var helper = builder.Table("dbo.Helper");
+        builder.References(view, table).References(view, helper);
+
+        var plan = Plan(builder, ["App.Summary"], []);
+
+        await Assert.That(plan.CreationRounds[DbObjectId.Object(table)]).IsEqualTo(1);
+        await Assert.That(plan.CreationRounds[DbObjectId.Object(helper)]).IsEqualTo(1);
+        await Assert.That(plan.CreationRounds[DbObjectId.Object(view)]).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Create_PlacesEachForeignKeyInTheLaterTableAndOmitsTheOnesWithoutTarget_ThrowsOrReportsExpectedFailure()
     {
         var builder = new TestCatalog();
@@ -59,8 +75,11 @@ public sealed class ScaffoldPlannerTests
         var tree2 = DbObjectId.Object(tree);
         var accountEdges = catalog.GetForeignKeys(account2).ToDictionary(edge => edge.Name);
         var firstIsAccount = plan.CreationIndex[account2] > plan.CreationIndex[group2];
+        var laterTable = firstIsAccount ? account2 : group2;
+        var earlierTable = firstIsAccount ? group2 : account2;
 
         await Assert.That(plan.HostOf(accountEdges["FK_Account_Group"])).IsEqualTo(firstIsAccount ? account2 : group2);
+        await Assert.That(plan.CreationRounds[laterTable]).IsGreaterThan(plan.CreationRounds[earlierTable]);
         await Assert.That(plan.HostOf(accountEdges["FK_Account_Owner"])).IsEqualTo(account2);
         await Assert.That(plan.HostOf(accountEdges["FK_Account_Gone"])).IsNull();
         await Assert.That(plan.HostOf(catalog.GetForeignKeys(tree2).Single())).IsEqualTo(tree2);
@@ -101,6 +120,8 @@ public sealed class ScaffoldPlannerTests
             diagnostics);
 
         await Assert.That(string.Join(",", plan.SeedTables.Select(table => table.Name.Name))).IsEqualTo("Parent,Child");
+        await Assert.That(plan.SeedRounds[DbObjectId.Object(parent)]).IsEqualTo(1);
+        await Assert.That(plan.SeedRounds[DbObjectId.Object(child)]).IsEqualTo(2);
         await Assert.That(diagnostics.Items.Select(item => item.Message)).IsEquivalentTo([
             "Seed table App.Child has foreign key FK_Child_Kind to App.Kind, which has no seed data: "
             + "the INSERT fails if the rows reference it. Add it to 'seedData'."

@@ -15,7 +15,6 @@ internal static class PostgresScriptGenerator
     {
         var schemaScripts = new List<GeneratedScript>();
         var seedScripts = new List<GeneratedScript>();
-        var layout = new ScriptLayout(plan.Ordered.Count, seeds.Count(seed => seed.Batches.Count > 0));
         var foreignKeys = PlaceForeignKeys(plan, details);
         var schemas = plan.Ordered.Select(obj => obj.Name.Schema)
             .Where(schema => !string.Equals(schema, "public", StringComparison.OrdinalIgnoreCase))
@@ -26,7 +25,7 @@ internal static class PostgresScriptGenerator
         if (schemas.Count > 0)
         {
             schemaScripts.Add(new GeneratedScript(
-                layout.SchemasPath(),
+                ScriptLayout.SchemasPath(),
                 Build(schemas.Select(schema => $"CREATE SCHEMA IF NOT EXISTS {Quote(schema)};"))));
         }
 
@@ -70,7 +69,7 @@ internal static class PostgresScriptGenerator
 
             var isRoot = plan.Selection.Get(obj.Id).IsRoot;
             schemaScripts.Add(new GeneratedScript(
-                layout.ObjectPath(obj, index, isRoot),
+                ScriptLayout.ObjectPath(obj, plan.CreationRounds[obj.Id], isRoot),
                 Build(statements)));
         }
 
@@ -78,7 +77,9 @@ internal static class PostgresScriptGenerator
         for (var index = 0; index < seedDataScripts.Count; index++)
         {
             seedScripts.Add(new GeneratedScript(
-                layout.SeedPath(seedDataScripts[index].Name, index),
+                ScriptLayout.SeedPath(
+                    seedDataScripts[index].Name,
+                    plan.SeedRound(seedDataScripts[index].Name)),
                 Build(seedDataScripts[index].Batches)));
         }
 
