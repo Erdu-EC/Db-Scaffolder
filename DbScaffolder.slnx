@@ -4,6 +4,7 @@
     <Project Path="src/DbScaffolder.Core/DbScaffolder.Core.csproj" />
     <Project Path="src/DbScaffolder.Postgres/DbScaffolder.Postgres.csproj" />
     <Project Path="src/DbScaffolder.SqlServer/DbScaffolder.SqlServer.csproj" />
+    <Project Path="src/DbScaffolder.StartupResolver/DbScaffolder.StartupResolver.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DbScaffolder.IntegrationTests/DbScaffolder.IntegrationTests.csproj" />

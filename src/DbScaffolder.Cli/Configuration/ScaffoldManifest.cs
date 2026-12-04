@@ -19,15 +19,15 @@ internal sealed record ScaffoldManifest
     public required string DatabaseEngine { get; init; }
 
     /// <summary>
-    /// Cadena de la base de referencia, o <c>Name=&lt;clave&gt;</c> para leer <c>ConnectionStrings:&lt;clave&gt;</c>
-    /// de <see cref="AppSettings"/> (igual que <c>dotnet ef</c>). Admite variables de entorno con <c>%VAR%</c>.
+    /// Cadena de la base de referencia, o <c>Name=&lt;clave&gt;</c> para leer la clave de la configuración
+    /// de <see cref="StartupProject"/>, con fallback a <c>ConnectionStrings:&lt;clave&gt;</c>. Admite variables de entorno con <c>%VAR%</c>.
     /// </summary>
     public required string ConnectionString { get; init; }
 
     /// <summary>
-    /// Archivos appsettings para resolver <c>Name=</c>, en orden de prioridad creciente.
+    /// Proyecto de inicio cuya configuración resuelve <c>Name=</c>.
     /// </summary>
-    public IReadOnlyList<string> AppSettings { get; set; } = [];
+    public string? StartupProject { get; set; }
 
     /// <summary>
     /// Carpeta que contiene <c>schema/</c> (el DDL) y <c>seeds/</c> (los datos).

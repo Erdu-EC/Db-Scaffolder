@@ -19,10 +19,7 @@ Crea un archivo `schema.manifest.json`. Las rutas del manifiesto son relativas a
 {
   "databaseEngine": "SqlServer",
   "connectionString": "Name=Integration",
-  "appSettings": [
-    "appsettings.json",
-    "appsettings.Development.json"
-  ],
+  "startupProject": "../MyApp/MyApp.csproj",
   "outputDir": "generated",
   "databaseObjects": {
     "Sales": ["Order"]
@@ -35,7 +32,7 @@ Crea un archivo `schema.manifest.json`. Las rutas del manifiesto son relativas a
 }
 ```
 
-Configura `ConnectionStrings:Integration` en esos archivos `appsettings` o define `ConnectionStrings__Integration` en el entorno. La variable de entorno tiene prioridad; si más de un archivo define la cadena, gana el último de la lista. También puedes poner la cadena directamente en `connectionString`; las variables con formato `%NOMBRE_VARIABLE%` se expanden. Evita guardar credenciales en el manifiesto o en el control de versiones.
+Configura `ConnectionStrings:Integration` en la configuración del proyecto indicado por `startupProject`. Para resolver `Name=`, DbScaffolder construye el proyecto e invoca su punto de entrada hasta que se construye el host, siguiendo el patrón de EF Tools; obtiene `IConfiguration` de los servicios de ese host, por lo que también se respetan User Secrets, proveedores personalizados y la configuración que agregue la propia aplicación. La resolución se ejecuta en un proceso auxiliar administrado, así el CLI puede conservar NativeAOT; el host no se inicia ni se ejecutan sus servicios en segundo plano. `startupProject` y el SDK de .NET solo se necesitan cuando `Name=` debe resolverse desde la configuración del proyecto: una cadena literal o una variable `ConnectionStrings__<clave>` no necesita el SDK. También puedes poner la cadena directamente en `connectionString`; las variables con formato `%NOMBRE_VARIABLE%` se expanden. Evita guardar credenciales en el manifiesto o en el control de versiones.
 
 `databaseEngine` debe ser `SqlServer` o `Postgres`. Declara al menos un objeto entre `databaseObjects`, `seedData` y los objetos enumerados en `scaffoldConfig`. Para validar la configuración y las opciones disponibles, consulta [`schema.manifest.schema.json`](schema.manifest.schema.json).
 

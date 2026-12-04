@@ -1,13 +1,12 @@
-using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using DbScaffolder.Common;
 
 namespace DbScaffolder.Configuration;
 
 /// <summary>
-/// Resuelve la cadena de conexión del manifiesto. El entorno se inyecta (<c>nombre</c> a valor, o <c>null</c> si la
-/// variable no existe) para no depender de las variables reales del proceso.
+/// Resuelve las cadenas nombradas usando la configuración del proyecto de inicio.
 /// </summary>
 internal sealed partial class ConnectionStringResolver
 {
@@ -18,10 +17,6 @@ internal sealed partial class ConnectionStringResolver
         _environment = environment;
     }
 
-    /// <summary>
-    /// <c>Name=&lt;clave&gt;</c> se busca en <c>ConnectionStrings</c> de los appsettings (el último que la define
-    /// gana) y la variable de entorno <c>ConnectionStrings__&lt;clave&gt;</c> tiene prioridad sobre ellos.
-    /// </summary>
     public string Resolve(ScaffoldManifest manifest, string baseDirectory)
     {
         var connectionString = manifest.ConnectionString;
@@ -31,19 +26,67 @@ internal sealed partial class ConnectionStringResolver
         {
             var key = match.Groups["name"].Value;
             connectionString = _environment($"ConnectionStrings__{key}")
-                ?? FindInAppSettings(manifest.AppSettings, key, baseDirectory)
-                ?? throw new ConfigurationException(
-                    $"Connection string '{key}' not found in ConnectionStrings of: "
-                    + $"{string.Join(", ", manifest.AppSettings)} (nor in the ConnectionStrings__{key} variable).");
+                ?? ResolveFromStartupProject(manifest, baseDirectory, key);
         }
 
         return ExpandVariables(connectionString);
     }
 
-    /// <summary>
-    /// Reemplaza <c>%VARIABLE%</c> con el entorno inyectado, como <see cref="Environment.ExpandEnvironmentVariables"/>:
-    /// una variable inexistente deja su texto sin cambios.
-    /// </summary>
+    private static string ResolveFromStartupProject(ScaffoldManifest manifest, string baseDirectory, string key)
+    {
+        if (manifest.StartupProject is null)
+        {
+            throw new ConfigurationException(
+                $"Connection string '{key}' uses Name= and requires 'startupProject' in the manifest.");
+        }
+
+        var projectPath = Path.GetFullPath(manifest.StartupProject, baseDirectory);
+        var helperPath = Path.Combine(AppContext.BaseDirectory, "DbScaffolder.StartupResolver.dll");
+
+        if (!File.Exists(helperPath))
+        {
+            throw new ConfigurationException(
+                $"Startup configuration resolver was not found: {helperPath}. Reinstall or rebuild DbScaffolder.");
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = Path.GetDirectoryName(projectPath)!,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add(helperPath);
+            startInfo.ArgumentList.Add(projectPath);
+            startInfo.ArgumentList.Add(key);
+
+            using var process = Process.Start(startInfo)
+                ?? throw new ConfigurationException("Could not start the startup configuration resolver.");
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+            var output = outputTask.GetAwaiter().GetResult();
+            var error = errorTask.GetAwaiter().GetResult();
+
+            if (process.ExitCode != 0)
+            {
+                throw new ConfigurationException(
+                    $"Could not resolve connection string '{key}' from startup project {projectPath}: {error.Trim()}");
+            }
+
+            return output.TrimEnd('\r', '\n');
+        }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            throw new ConfigurationException(
+                $"Could not run the .NET SDK to resolve startup project configuration: {exception.Message}",
+                exception);
+        }
+    }
+
     private string ExpandVariables(string text)
     {
         var result = new StringBuilder();
@@ -65,7 +108,6 @@ internal sealed partial class ConnectionStringResolver
 
             if (value is null)
             {
-                // El segundo % puede abrir otra variable.
                 result.Append(text, open, close - open);
                 position = close;
             }
@@ -77,40 +119,6 @@ internal sealed partial class ConnectionStringResolver
         }
 
         return result.ToString();
-    }
-
-    private static string? FindInAppSettings(IReadOnlyList<string> files, string key, string baseDirectory)
-    {
-        string? found = null;
-
-        foreach (var file in files)
-        {
-            var path = Path.GetFullPath(file, baseDirectory);
-
-            // Igual que en ASP.NET Core, un appsettings ausente (p. ej. el de Development, ignorado por git) no es error.
-            if (!File.Exists(path))
-            {
-                continue;
-            }
-
-            try
-            {
-                using var document = JsonDocument.Parse(File.ReadAllText(path), JsonLookup.Lenient);
-
-                if (JsonLookup.TryGetProperty(document.RootElement, "ConnectionStrings", out var section)
-                    && JsonLookup.TryGetProperty(section, key, out var value)
-                    && value.ValueKind == JsonValueKind.String)
-                {
-                    found = value.GetString();
-                }
-            }
-            catch (JsonException exception)
-            {
-                throw new ConfigurationException($"Invalid appsettings file {path}: {exception.Message}", exception);
-            }
-        }
-
-        return found;
     }
 
     [GeneratedRegex(@"^\s*Name\s*=\s*(?<name>[^;]+?)\s*;?\s*$", RegexOptions.IgnoreCase)]

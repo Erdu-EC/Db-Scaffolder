@@ -1,7 +1,6 @@
-﻿using DbScaffolder.Common;
+using DbScaffolder.Common;
 using DbScaffolder.Configuration;
 using DbScaffolder.SqlServer;
-using DbScaffolder.Tests.Infrastructure;
 using Microsoft.Data.SqlClient;
 
 namespace DbScaffolder.Tests.Configuration;
@@ -30,18 +29,24 @@ public sealed class ConnectionStringResolverTests
     }
 
     [Test]
-    public async Task Resolve_NamedConnectionStringPrefersTheEnvironmentOverAppSettings_PreservesExpectedState()
+    public async Task Resolve_NamedConnectionStringFromEnvironmentDoesNotRequireStartupProject_ReturnsExpectedResult()
     {
-        using var directory = new TempDirectory();
-        directory.Write("appsettings.json", """{ "ConnectionStrings": { "Ref": "Server=file;Database=F" } }""");
-        var manifest = Manifest("Name=Ref", ["appsettings.json"]);
+        var manifest = Manifest("Name=Fixture");
 
-        var fromFile = new ConnectionStringResolver(_ => null).Resolve(manifest, directory.Path);
-        var fromEnvironment = new ConnectionStringResolver(
-            name => name == "ConnectionStrings__Ref" ? "Server=env;Database=E" : null).Resolve(manifest, directory.Path);
+        var resolved = new ConnectionStringResolver(
+            name => name == "ConnectionStrings__Fixture" ? "Server=env;Database=E" : null)
+            .Resolve(manifest, ".");
 
-        await Assert.That(new SqlConnectionStringBuilder(fromFile).DataSource).IsEqualTo("file");
-        await Assert.That(new SqlConnectionStringBuilder(fromEnvironment).DataSource).IsEqualTo("env");
+        await Assert.That(new SqlConnectionStringBuilder(resolved).DataSource).IsEqualTo("env");
+    }
+
+    [Test]
+    public async Task Resolve_NamedConnectionStringWithoutEnvironmentOrStartupProject_ExplainsMissingStartupProject()
+    {
+        var exception = Assert.Throws<ConfigurationException>(
+            () => new ConnectionStringResolver(_ => null).Resolve(Manifest("Name=Fixture"), "."));
+
+        await Assert.That(exception.Message).Contains("requires 'startupProject'");
     }
 
     [Test]
@@ -61,14 +66,14 @@ public sealed class ConnectionStringResolverTests
         await Assert.That(exception.Message).Contains("Invalid connection string");
     }
 
-    private static ScaffoldManifest Manifest(string connectionString, IReadOnlyList<string>? appSettings = null)
+    private static ScaffoldManifest Manifest(string connectionString, string? startupProject = null)
     {
         return new ScaffoldManifest
         {
             DatabaseEngine = "SqlServer",
             ConnectionString = connectionString,
             OutputDir = "out",
-            AppSettings = appSettings ?? []
+            StartupProject = startupProject
         };
     }
 }

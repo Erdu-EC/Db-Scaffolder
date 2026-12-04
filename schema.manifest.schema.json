@@ -16,12 +16,11 @@
     },
     "connectionString": {
       "type": "string",
-      "description": "Reference database. Either a connection string (%VAR% environment variables are expanded) or 'Name=<key>' to read ConnectionStrings:<key> from 'appSettings' (the ConnectionStrings__<key> environment variable wins). The tool only performs read operations; SQL Server connections also set ApplicationIntent=ReadOnly."
+      "description": "Reference database. Either a connection string (%VAR% environment variables are expanded) or 'Name=<key>' to read the key itself, then ConnectionStrings:<key>, from the startup project's configuration (the ConnectionStrings__<key> environment variable wins). The tool only performs read operations; SQL Server connections also set ApplicationIntent=ReadOnly."
     },
-    "appSettings": {
-      "type": "array",
-      "description": "appsettings files used to resolve 'Name=<key>', in increasing priority. Missing files are skipped.",
-      "items": { "type": "string" }
+    "startupProject": {
+      "type": "string",
+      "description": "Optional startup .csproj used to resolve 'Name=<key>' by building the project and invoking its entry point in a managed helper process until its host is constructed, following the EF Tools pattern. IConfiguration is read from the host's services, so the application's configured providers are used. The host is not started. Requires the .NET SDK only when used to resolve Name=; literal connection strings and ConnectionStrings__<key> environment overrides do not need it. Required for Name= only when no environment override is defined. Paths are relative to the manifest."
     },
     "outputDir": {
       "type": "string",

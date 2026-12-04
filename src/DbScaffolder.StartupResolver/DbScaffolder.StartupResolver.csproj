@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DbScaffolder.StartupResolver</AssemblyName>
+    <RootNamespace>DbScaffolder.StartupResolver</RootNamespace>
+    <PublishAot>false</PublishAot>
+    <IsAotCompatible>false</IsAotCompatible>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+</Project>

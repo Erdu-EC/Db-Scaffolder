@@ -2,7 +2,6 @@
 using DbScaffolder.Configuration;
 using DbScaffolder.Model;
 using DbScaffolder.Tests.Infrastructure;
-using Microsoft.Data.SqlClient;
 
 namespace DbScaffolder.Tests.Configuration;
 
@@ -81,51 +80,6 @@ public sealed class ManifestLoaderTests
         var settings = ManifestLoader.Load(path, NoEnvironment);
 
         await Assert.That(settings.DatabaseEngine).IsEqualTo("Postgres");
-    }
-
-    [Test]
-    public async Task Load_NamedConnectionStringComesFromTheLastAppSettingsThatDefinesIt_ReturnsExpectedResult()
-    {
-        using var directory = new TempDirectory();
-        directory.Write("web/appsettings.json", """
-            {
-              "connectionStrings": { "defaultconnection": "Server=base;Database=Base;Integrated Security=True", },
-            }
-            """);
-        directory.Write("web/appsettings.Local.json", """
-            { "ConnectionStrings": { "DefaultConnection": "Server=local;Database=Local;Integrated Security=True" } }
-            """);
-        var path = directory.Write("m.json", Manifest(
-            "\"Name=DefaultConnection\"",
-            "\"appSettings\": [\"web/appsettings.json\", \"web/appsettings.Local.json\", \"web/appsettings.Missing.json\"],"));
-
-        var builder = new SqlConnectionStringBuilder(ManifestLoader.Load(path, NoEnvironment).ConnectionString);
-
-        await Assert.That(builder.DataSource).IsEqualTo("local");
-    }
-
-    [Test]
-    public async Task Load_EnvironmentVariableOverridesAppSettings_ReturnsExpectedResult()
-    {
-        using var directory = new TempDirectory();
-        directory.Write("appsettings.json", """{ "ConnectionStrings": { "Ref": "Server=file;Database=F" } }""");
-        var path = directory.Write("m.json", Manifest("\"Name=Ref\"", "\"appSettings\": [\"appsettings.json\"],"));
-
-        var builder = new SqlConnectionStringBuilder(
-            ManifestLoader.Load(path, name => name == "ConnectionStrings__Ref" ? "Server=env;Database=E" : null).ConnectionString);
-
-        await Assert.That(builder.DataSource).IsEqualTo("env");
-    }
-
-    [Test]
-    public async Task Load_MissingNamedConnectionStringFails_ThrowsOrReportsExpectedFailure()
-    {
-        using var directory = new TempDirectory();
-        var path = directory.Write("m.json", Manifest("\"Name=Nowhere\"", "\"appSettings\": [\"appsettings.json\"],"));
-
-        var exception = Assert.Throws<ConfigurationException>(() => ManifestLoader.Load(path, NoEnvironment));
-
-        await Assert.That(exception.Message).Contains("Connection string 'Nowhere' not found");
     }
 
     [Test]
@@ -300,8 +254,8 @@ public sealed class ManifestLoaderTests
     [Arguments("\"excludeDatabaseObjects\": { \"GL\": null },", "'excludeDatabaseObjects.GL' must be a list")]
     [Arguments("\"seedData\": { \"GL\": [\"\"] },", "'seedData.GL' has an empty object name")]
     [Arguments("\"seedData\": { \"GL\": null },", "'seedData.GL' must be a list")]
-    [Arguments("\"appSettings\": null,", "'appSettings' must be a list")]
-    [Arguments("\"appSettings\": [\" \"],", "'appSettings' cannot contain an empty file path")]
+    [Arguments("\"appSettings\": [],", "Invalid manifest")]
+    [Arguments("\"startupProject\": \" \",", "'startupProject' must be a project file path")]
     [Arguments("\"databaseObjects\": null,", "'databaseObjects' must be an object")]
     [Arguments("\"unknownOption\": true,", "Invalid manifest")]
     public async Task Load_RejectsInvalidManifests(string fragment, string expectedMessage)

@@ -17,14 +17,9 @@ internal static class ManifestValidator
             throw new ConfigurationException("The manifest must define 'connectionString'.");
         }
 
-        if (manifest.AppSettings is null)
+        if (manifest.StartupProject is not null && string.IsNullOrWhiteSpace(manifest.StartupProject))
         {
-            throw new ConfigurationException("'appSettings' must be a list of file paths.");
-        }
-
-        if (manifest.AppSettings.Any(string.IsNullOrWhiteSpace))
-        {
-            throw new ConfigurationException("'appSettings' cannot contain an empty file path.");
+            throw new ConfigurationException("'startupProject' must be a project file path when specified.");
         }
 
         if (manifest.ScaffoldConfig is not null && string.IsNullOrWhiteSpace(manifest.ScaffoldConfig))

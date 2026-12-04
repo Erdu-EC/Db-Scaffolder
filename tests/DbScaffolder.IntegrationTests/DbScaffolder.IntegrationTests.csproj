@@ -18,6 +18,24 @@
         <ProjectReference Include="..\..\src\DbScaffolder.Core\DbScaffolder.Core.csproj"/>
         <ProjectReference Include="..\..\src\DbScaffolder.SqlServer\DbScaffolder.SqlServer.csproj"/>
         <ProjectReference Include="..\..\src\DbScaffolder.Postgres\DbScaffolder.Postgres.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.Cli\DbScaffolder.csproj"/>
+        <ProjectReference Include="..\..\src\DbScaffolder.StartupResolver\DbScaffolder.StartupResolver.csproj" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"/>
+        <ProjectReference Include="..\DbScaffolder.StartupFixture\DbScaffolder.StartupFixture.csproj" ReferenceOutputAssembly="false"/>
     </ItemGroup>
+
+    <Target Name="CopyStartupResolverToTestOutput" AfterTargets="Build">
+        <MSBuild Projects="..\..\src\DbScaffolder.StartupResolver\DbScaffolder.StartupResolver.csproj"
+                 Targets="GetTargetPath"
+                 Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);PublishAot=false;SelfContained=false"
+                 RemoveProperties="RuntimeIdentifier;SelfContained">
+            <Output TaskParameter="TargetOutputs" PropertyName="_StartupResolverAssembly" />
+        </MSBuild>
+        <ItemGroup>
+            <_StartupResolverFiles Include="$(_StartupResolverAssembly)" />
+            <_StartupResolverFiles Include="$([System.IO.Path]::ChangeExtension('$(_StartupResolverAssembly)', '.deps.json'))" />
+            <_StartupResolverFiles Include="$([System.IO.Path]::ChangeExtension('$(_StartupResolverAssembly)', '.runtimeconfig.json'))" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_StartupResolverFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    </Target>
 
 </Project>
