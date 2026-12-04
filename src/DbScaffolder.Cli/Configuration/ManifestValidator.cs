@@ -21,11 +21,6 @@ internal static class ManifestValidator
         {
             throw new ConfigurationException("'startupProject' must be a project file path when specified.");
         }
-
-        if (manifest.ScaffoldConfig is not null && string.IsNullOrWhiteSpace(manifest.ScaffoldConfig))
-        {
-            throw new ConfigurationException("'scaffoldConfig' must be a file path when specified.");
-        }
     }
 
     public static void RequireDatabaseEngine(ScaffoldManifest manifest)
@@ -46,32 +41,94 @@ internal static class ManifestValidator
         }
     }
 
-    /// <param name="scaffoldConfigEntities">Entidades del scaffold config; vacío si el manifiesto no lo usa.</param>
+    public static void RequireScaffoldConfigurations(ScaffoldManifest manifest)
+    {
+        if (manifest.Scaffold is null || manifest.Scaffold.Count == 0)
+        {
+            throw new ConfigurationException("The manifest must define at least one entry in 'scaffold'.");
+        }
+
+        RequireValidScaffoldConfigurations(manifest);
+    }
+
+    public static void RequireValidScaffoldConfigurations(ScaffoldManifest manifest)
+    {
+        if (manifest.Scaffold is null)
+        {
+            throw new ConfigurationException("'scaffold' must be a list of configurations.");
+        }
+
+        foreach (var configuration in manifest.Scaffold)
+        {
+            if (configuration is null)
+            {
+                throw new ConfigurationException("'scaffold' must not contain null entries.");
+            }
+
+            RequireValue(configuration.Name, "name");
+            RequireValue(configuration.ProjectPath, "projectPath");
+            RequireValue(configuration.StartupProject, "startupProject");
+            RequireValue(configuration.OutputDir, "outputDir");
+            RequireValue(configuration.ContextDir, "contextDir");
+            RequireValue(configuration.ContextName, "contextName");
+
+            if (configuration.Schemas is null)
+            {
+                throw new ConfigurationException("'scaffold.schemas' must be an object grouped by schema.");
+            }
+
+            foreach (var (schema, tables) in configuration.Schemas)
+            {
+                if (string.IsNullOrWhiteSpace(schema))
+                {
+                    throw new ConfigurationException("'scaffold.schemas' has a schema with an empty name.");
+                }
+
+                if (tables is null || tables.Any(string.IsNullOrWhiteSpace))
+                {
+                    throw new ConfigurationException(
+                        $"'scaffold.schemas.{schema}' must contain non-empty table names.");
+                }
+            }
+        }
+    }
+
     public static (ResolutionOptions Resolution, IReadOnlyList<ObjectName> SeedTables) BuildResolution(
-        ScaffoldManifest manifest,
-        IReadOnlyList<ObjectName> scaffoldConfigEntities)
+        ScaffoldManifest manifest)
     {
         var seedTables = ParseSchemaObjects(manifest.SeedData, "seedData").Distinct(ObjectName.Comparer).ToList();
+        var scaffoldObjects = manifest.Scaffold
+            .SelectMany(configuration => ParseSchemaObjects(configuration.Schemas, "scaffold.schemas"))
+            .Distinct(ObjectName.Comparer)
+            .ToList();
+        var scaffoldSchemas = manifest.Scaffold
+            .SelectMany(configuration => configuration.Schemas
+                .Where(schema => schema.Value.Count == 0)
+                .Select(schema => schema.Key.Trim()))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var includeAllScaffoldableObjects = manifest.Scaffold.Any(configuration => configuration.Schemas.Count == 0);
 
-        // Las entidades del scaffold config y las tablas semilla (su tabla debe existir en el destino) son objetos
-        // declarados más; uno repetido cuenta una sola vez.
+        // Las tablas del scaffold y las semillas se agregan a los objetos declarados; un repetido cuenta una sola vez.
         var databaseObjects = ParseSchemaObjects(manifest.DatabaseObjects, "databaseObjects")
-            .Concat(scaffoldConfigEntities)
+            .Concat(scaffoldObjects)
             .Concat(seedTables)
             .Distinct(ObjectName.Comparer)
             .ToList();
 
-        if (databaseObjects.Count == 0)
+        if (databaseObjects.Count == 0 && scaffoldSchemas.Count == 0 && !includeAllScaffoldableObjects)
         {
             throw new ConfigurationException(
-                "The manifest must define at least one object in 'databaseObjects', one table in 'seedData' or one entity in 'scaffoldConfig'.");
+                "The manifest must define at least one object in 'databaseObjects', one table in 'seedData' or one object in 'scaffold'.");
         }
 
         var resolution = new ResolutionOptions(
             databaseObjects,
             ParseSchemaObjects(manifest.ExcludeDatabaseObjects, "excludeDatabaseObjects"),
             manifest.FollowForeignKeys,
-            manifest.IncludeTriggers);
+            manifest.IncludeTriggers,
+            scaffoldSchemas,
+            includeAllScaffoldableObjects);
 
         return (resolution, seedTables);
     }
@@ -115,5 +172,13 @@ internal static class ManifestValidator
         }
 
         return names;
+    }
+
+    private static void RequireValue(string? value, string property)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ConfigurationException($"Each 'scaffold' entry must define '{property}'.");
+        }
     }
 }

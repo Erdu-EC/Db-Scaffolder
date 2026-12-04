@@ -12,6 +12,8 @@ internal static class ExceptionTranslator
         {
             case ScaffoldException scaffold:
                 return new ExitFailure(scaffold.ExitCode, scaffold.Message);
+            case EfScaffoldException scaffold:
+                return new ExitFailure(ExitCode.ExternalToolError, scaffold.Message);
             case OperationCanceledException:
                 return new ExitFailure(ExitCode.DatabaseError, "cancelled.");
             default:

@@ -83,20 +83,31 @@ public sealed class ManifestLoaderTests
     }
 
     [Test]
-    public async Task Load_ScaffoldConfigEntitiesBecomeDatabaseObjects_ReturnsExpectedResult()
+    public async Task Load_ScaffoldEntitiesBecomeDatabaseObjects_ReturnsExpectedResult()
     {
         using var directory = new TempDirectory();
-        directory.Write("scaffold.config.json", """
-            [
-              { "name": "Database", "schemas": { "GL": ["AuditSchedule", "AuditScheduleView"], "Core": ["SystemUser"] } }
-            ]
+        var path = directory.Write("m.json", $$"""
+            {
+              "databaseEngine": "SqlServer",
+              "connectionString": "{{Connection}}",
+              "outputDir": "out",
+              "scaffold": [
+                {
+                  "name": "Database",
+                  "projectPath": "src/Infrastructure",
+                  "startupProject": "src/Api",
+                  "outputDir": "Generated",
+                  "contextDir": "Context",
+                  "contextName": "DatabaseContext",
+                  "schemas": { "GL": ["AuditSchedule", "AuditScheduleView"], "Core": ["SystemUser"] }
+                }
+              ]
+            }
             """);
-        var path = directory.Write("m.json", Manifest($"\"{Connection}\"", "\"scaffoldConfig\": \"scaffold.config.json\","));
 
         var settings = ManifestLoader.Load(path);
 
         await Assert.That(settings.Resolution.Roots).IsEquivalentTo([
-            new ObjectName("GL", "Journal"),
             new ObjectName("GL", "AuditSchedule"),
             new ObjectName("GL", "AuditScheduleView"),
             new ObjectName("Core", "SystemUser")
@@ -107,14 +118,23 @@ public sealed class ManifestLoaderTests
     public async Task Load_RepeatedDatabaseObjectsCountOnceIgnoringCase_PreservesExpectedState()
     {
         using var directory = new TempDirectory();
-        directory.Write("scaffold.config.json", """{ "schemas": { "GL": ["Journal", "Journal"] } }""");
         var path = directory.Write("m.json", $$"""
             {
               "databaseEngine": "SqlServer",
               "connectionString": "{{Connection}}",
               "outputDir": "out",
-              "scaffoldConfig": "scaffold.config.json",
-              "databaseObjects": { "gl": ["journal"], "GL": ["Journal"] }
+              "databaseObjects": { "gl": ["journal"], "GL": ["Journal"] },
+              "scaffold": [
+                {
+                  "name": "Database",
+                  "projectPath": "src/Infrastructure",
+                  "startupProject": "src/Api",
+                  "outputDir": "Generated",
+                  "contextDir": "Context",
+                  "contextName": "DatabaseContext",
+                  "schemas": { "GL": ["Journal", "Journal"] }
+                }
+              ]
             }
             """);
 
@@ -124,17 +144,104 @@ public sealed class ManifestLoaderTests
     }
 
     [Test]
-    public async Task Load_ScaffoldConfigAloneIsEnough_ReturnsExpectedResult()
+    public async Task Load_ScaffoldAloneIsEnough_ReturnsExpectedResult()
     {
         using var directory = new TempDirectory();
-        directory.Write("scaffold.config.json", """{ "schemas": { "GL": ["Journal"] } }""");
         var path = directory.Write("m.json", $$"""
-            { "databaseEngine": "SqlServer", "connectionString": "{{Connection}}", "outputDir": "out", "scaffoldConfig": "scaffold.config.json" }
+            {
+              "databaseEngine": "SqlServer",
+              "connectionString": "{{Connection}}",
+              "outputDir": "out",
+              "scaffold": [
+                {
+                  "name": "Database",
+                  "projectPath": "src/Infrastructure",
+                  "startupProject": "src/Api",
+                  "outputDir": "Generated",
+                  "contextDir": "Context",
+                  "contextName": "DatabaseContext",
+                  "schemas": { "GL": ["Journal"] }
+                }
+              ]
+            }
             """);
 
         var settings = ManifestLoader.Load(path);
 
         await Assert.That(settings.Resolution.Roots).IsEquivalentTo([new ObjectName("GL", "Journal")]);
+    }
+
+    [Test]
+    public async Task Load_ScaffoldWithoutFiltersSelectsAllObjectsForScriptGeneration()
+    {
+        using var directory = new TempDirectory();
+        var path = directory.Write("m.json", $$"""
+            {
+              "databaseEngine": "SqlServer",
+              "connectionString": "{{Connection}}",
+              "outputDir": "out",
+              "scaffold": [
+                {
+                  "name": "Database",
+                  "projectPath": "src/Infrastructure",
+                  "startupProject": "src/Api",
+                  "outputDir": "Generated",
+                  "contextDir": "Context",
+                  "contextName": "DatabaseContext"
+                }
+              ]
+            }
+            """);
+
+        var settings = ManifestLoader.Load(path);
+
+        await Assert.That(settings.Resolution.IncludeAllScaffoldableObjects).IsTrue();
+    }
+
+    [Test]
+    public async Task Read_ScaffoldConfigurationsFromManifest_PreservesMultipleEntries()
+    {
+        using var directory = new TempDirectory();
+        var path = directory.Write("m.json", $$"""
+            {
+              "databaseEngine": "SqlServer",
+              "connectionString": "{{Connection}}",
+              "outputDir": "out",
+              "databaseObjects": { "GL": ["Journal"] },
+              "scaffold": [
+                {
+                  "name": "API A",
+                  "projectPath": "src/A.Infrastructure",
+                  "startupProject": "src/A.Api",
+                  "outputDir": "Database/Entities/Generated",
+                  "contextDir": "Database/Context",
+                  "contextName": "DefaultDbContext",
+                  "schemas": { "GL": ["Journal", "JournalLine"] }
+                },
+                {
+                  "name": "API B",
+                  "projectPath": "src/B.Infrastructure",
+                  "startupProject": "src/B.Api",
+                  "outputDir": "Database/Entities/Generated",
+                  "contextDir": "Database/Context",
+                  "contextName": "NamedDbContext",
+                  "schemas": { "Audit": [] }
+                }
+              ]
+            }
+            """);
+
+        var manifest = ManifestReader.Read(Path.GetFullPath(path));
+
+        await Assert.That(manifest.Scaffold).Count().IsEqualTo(2);
+        await Assert.That(manifest.Scaffold[0].ContextName).IsEqualTo("DefaultDbContext");
+        await Assert.That(manifest.Scaffold[0].Schemas["GL"]).IsEquivalentTo(["Journal", "JournalLine"]);
+        await Assert.That(manifest.Scaffold[1].ContextName).IsEqualTo("NamedDbContext");
+        await Assert.That(manifest.Scaffold[1].Schemas["Audit"]).IsEmpty();
+
+        var settings = ManifestLoader.Load(path);
+
+        await Assert.That(settings.Resolution.RootSchemas).IsEquivalentTo(["Audit"]);
     }
 
     [Test]
@@ -199,38 +306,6 @@ public sealed class ManifestLoaderTests
     }
 
     [Test]
-    public async Task Load_MissingScaffoldConfigFails_ThrowsOrReportsExpectedFailure()
-    {
-        using var directory = new TempDirectory();
-        var path = directory.Write("m.json", Manifest($"\"{Connection}\"", "\"scaffoldConfig\": \"nope.json\","));
-
-        var exception = Assert.Throws<ConfigurationException>(() => ManifestLoader.Load(path, NoEnvironment));
-
-        await Assert.That(exception.Message).Contains("Scaffold config not found");
-    }
-
-    [Test]
-    [Arguments("""{ "schemas": { "": ["Journal"] } }""", "'schemas' has an empty schema name")]
-    [Arguments("""{ "schemas": { "GL": null } }""", "'schemas.GL' must be a list")]
-    [Arguments("""{ "schemas": { "GL": [" "] } }""", "'schemas.GL' must contain non-empty entity names")]
-    [Arguments("""{ "schemas": { "GL": [null] } }""", "'schemas.GL' must contain non-empty entity names")]
-    [Arguments("""{ "schemas": [] }""", "'schemas' must be an object")]
-    [Arguments("""[null]""", "each context must be an object")]
-    [Arguments("""null""", "expected an object or array of contexts")]
-    public async Task Load_RejectsInvalidScaffoldConfig_ThrowsOrReportsExpectedFailure(string config, string expectedMessage)
-    {
-        using var directory = new TempDirectory();
-        directory.Write("scaffold.config.json", config);
-        var path = directory.Write("m.json", Manifest(
-            $"\"{Connection}\"",
-            "\"scaffoldConfig\": \"scaffold.config.json\","));
-
-        var exception = Assert.Throws<ConfigurationException>(() => ManifestLoader.Load(path, NoEnvironment));
-
-        await Assert.That(exception.Message).Contains(expectedMessage);
-    }
-
-    [Test]
     public async Task Load_RejectsUnknownDatabaseEngine_ThrowsOrReportsExpectedFailure()
     {
         using var directory = new TempDirectory();
@@ -256,6 +331,7 @@ public sealed class ManifestLoaderTests
     [Arguments("\"seedData\": { \"GL\": null },", "'seedData.GL' must be a list")]
     [Arguments("\"appSettings\": [],", "Invalid manifest")]
     [Arguments("\"startupProject\": \" \",", "'startupProject' must be a project file path")]
+    [Arguments("\"scaffoldConfig\": \"old-config.json\",", "Invalid manifest")]
     [Arguments("\"databaseObjects\": null,", "'databaseObjects' must be an object")]
     [Arguments("\"unknownOption\": true,", "Invalid manifest")]
     public async Task Load_RejectsInvalidManifests(string fragment, string expectedMessage)

@@ -115,6 +115,16 @@ internal static class DependencyResolver
         var roots = new List<DbObject>();
         var errors = new List<string>();
 
+        foreach (var obj in catalog.FindScaffoldableObjectsInSchemas(
+                     new HashSet<string>(options.RootSchemas, StringComparer.OrdinalIgnoreCase),
+                     options.IncludeAllScaffoldableObjects))
+        {
+            if (!excluded.Contains(obj.Id))
+            {
+                roots.Add(obj);
+            }
+        }
+
         foreach (var name in options.Roots)
         {
             if (!catalog.TryFind(name, out var obj))

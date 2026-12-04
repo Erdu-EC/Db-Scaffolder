@@ -23,12 +23,8 @@ internal static class ManifestLoader
         ManifestValidator.RequireValidCollections(manifest);
         ManifestValidator.RequireDatabaseEngine(manifest);
         ManifestValidator.RequireOutputDirectory(manifest);
-
-        IReadOnlyList<ObjectName> scaffoldConfigEntities = manifest.ScaffoldConfig is null
-            ? []
-            : ScaffoldConfigReader.Read(Path.GetFullPath(manifest.ScaffoldConfig, baseDirectory));
-
-        var (resolution, seedTables) = ManifestValidator.BuildResolution(manifest, scaffoldConfigEntities);
+        ManifestValidator.RequireValidScaffoldConfigurations(manifest);
+        var (resolution, seedTables) = ManifestValidator.BuildResolution(manifest);
 
         return new ScaffoldSettings(
             fullPath,

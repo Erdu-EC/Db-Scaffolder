@@ -4,7 +4,9 @@ internal enum Command
 {
     Extract,
     Check,
-    Plan
+    Plan,
+    Scaffold,
+    Sync
 }
 
 internal sealed record CommandLine(Command Command, string ManifestPath, ColorMode Color = ColorMode.Auto)
@@ -13,17 +15,19 @@ internal sealed record CommandLine(Command Command, string ManifestPath, ColorMo
         Usage: DbScaffolder <command> [--manifest <path>]
 
         Commands:
-          extract   Generate the scripts into the manifest's outputDir (adds, updates and removes generated files).
-          check     Regenerate in memory and compare with outputDir. Exit code 1 if they differ.
-          plan      Show the objects that would be generated and why, without reading definitions or writing files.
+          plan      Preview selected database objects and dependencies. Does not write files.
+          check     Compare generated scripts with outputDir. Does not write files; exits 1 when they differ.
+          extract   Generate and synchronize DDL and seed scripts in outputDir.
+          scaffold  Regenerate EF Core entities and DbContexts using each manifest scaffold entry.
+          sync      Run scaffold, then generate and synchronize the DDL and seed scripts.
 
         Options:
-          -m, --manifest <path>   Path to schema.manifest.json (default: ./schema.manifest.json).
+          -m, --manifest <path>   Path to database.manifest.json (default: ./database.manifest.json).
           --color <mode>          auto (default: only on a terminal, honors NO_COLOR), always or never.
           -h, --help              Show this help.
 
-        Exit codes: 0 ok, 1 check found differences, 2 invalid arguments or manifest, 3 database error,
-              70 unexpected error.
+        Exit codes: 0 success, 1 check found differences, 2 invalid arguments or manifest, 3 database error,
+              4 dotnet ef failed, 70 unexpected error.
         """;
 
     /// <summary>
@@ -41,6 +45,8 @@ internal sealed record CommandLine(Command Command, string ManifestPath, ColorMo
             "extract" => Command.Extract,
             "check" => Command.Check,
             "plan" => Command.Plan,
+            "scaffold" => Command.Scaffold,
+            "sync" => Command.Sync,
             _ => throw new ArgumentException($"Unknown command '{args[0]}'.")
         };
 
@@ -68,6 +74,6 @@ internal sealed record CommandLine(Command Command, string ManifestPath, ColorMo
             }
         }
 
-        return new CommandLine(command, manifest ?? "schema.manifest.json", color);
+        return new CommandLine(command, manifest ?? "database.manifest.json", color);
     }
 }

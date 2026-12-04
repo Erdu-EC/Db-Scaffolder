@@ -47,7 +47,7 @@ internal static class Program
 
         try
         {
-            return await new ScaffoldRunner(Console.Out, Console.Error, outputStyle, errorStyle)
+            return await new CommandRunner(Console.Out, Console.Error, outputStyle, errorStyle)
                 .RunAsync(commandLine, cancellation.Token);
         }
         catch (Exception exception)

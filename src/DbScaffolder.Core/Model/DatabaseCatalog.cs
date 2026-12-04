@@ -150,6 +150,19 @@ internal sealed class DatabaseCatalog
         return _objectsByName.TryGetValue(name, out obj!) || _typesByName.TryGetValue(name, out obj!);
     }
 
+    public IReadOnlyList<DbObject> FindScaffoldableObjectsInSchemas(
+        IReadOnlySet<string> schemas,
+        bool includeAll = false)
+    {
+        return
+        [
+            .. _objects.Values
+                .Where(obj => (obj.Kind is DbObjectKind.Table or DbObjectKind.View)
+                              && (includeAll || schemas.Contains(obj.Name.Schema)))
+                .OrderBy(obj => obj.Name, Comparer<ObjectName>.Create(CompareNames))
+        ];
+    }
+
     /// <summary>
     /// Objetos y tipos que <paramref name="id"/> necesita (código, constraints, columnas calculadas, tipos de
     /// columnas y parámetros).
@@ -222,7 +235,7 @@ internal sealed class DatabaseCatalog
         var byName = obj.Id.Class == DbObjectClass.Type ? _typesByName : _objectsByName;
         byName[obj.Name] = obj;
 
-        if (obj.Kind == DbObjectKind.Trigger && obj.ParentObjectId is { } parent)
+        if (obj is { Kind: DbObjectKind.Trigger, ParentObjectId: { } parent })
         {
             GetOrAdd(_triggers, DbObjectId.Object(parent)).Add(obj.Id);
         }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "DbScaffolder manifest",
-  "description": "Defines which database objects a project uses and where their DDL scripts (and seed data) are generated. Paths are relative to the manifest.",
+  "title": "Manifiesto de DbScaffolder",
+  "description": "Configura la conexión de referencia, los objetos de base de datos que se incluirán y la ubicación de los scripts DDL y los datos semilla. Las rutas del manifiesto son relativas a su ubicación, excepto las rutas de salida de cada configuración de scaffold, que son relativas al proyecto de destino.",
   "type": "object",
   "additionalProperties": false,
   "required": ["databaseEngine", "connectionString", "outputDir"],
@@ -12,23 +12,23 @@
     "databaseEngine": {
       "type": "string",
       "enum": ["SqlServer", "Postgres"],
-      "description": "Database engine to scaffold."
+      "description": "Motor de la base de datos de referencia. Los valores admitidos son SqlServer y Postgres."
     },
     "connectionString": {
       "type": "string",
-      "description": "Reference database. Either a connection string (%VAR% environment variables are expanded) or 'Name=<key>' to read the key itself, then ConnectionStrings:<key>, from the startup project's configuration (the ConnectionStrings__<key> environment variable wins). The tool only performs read operations; SQL Server connections also set ApplicationIntent=ReadOnly."
+      "description": "Cadena de conexión de la base de referencia. Puede ser una cadena literal —se expanden las variables de entorno con formato %NOMBRE%— o Name=<clave>. Para Name=, primero se consulta la variable ConnectionStrings__<clave> y, si no está definida, la configuración del proyecto de inicio. Los comandos consultan esta base sin modificarla; durante la extracción de SQL Server se establece ApplicationIntent=ReadOnly."
     },
     "startupProject": {
       "type": "string",
-      "description": "Optional startup .csproj used to resolve 'Name=<key>' by building the project and invoking its entry point in a managed helper process until its host is constructed, following the EF Tools pattern. IConfiguration is read from the host's services, so the application's configured providers are used. The host is not started. Requires the .NET SDK only when used to resolve Name=; literal connection strings and ConnectionStrings__<key> environment overrides do not need it. Required for Name= only when no environment override is defined. Paths are relative to the manifest."
+      "description": "Ruta opcional al proyecto de inicio (.csproj), relativa al manifiesto. Se usa para resolver Name=<clave> cuando no existe la variable ConnectionStrings__<clave>. DbScaffolder construye el proyecto y obtiene IConfiguration al construir el host, sin iniciarlo. Este caso requiere el SDK de .NET; una cadena literal o una variable de entorno no lo requieren."
     },
     "outputDir": {
       "type": "string",
-      "description": "Folder that contains the output: schema/ (app/ with the objects you declare and dependencies/ with everything they need, one file per object) and seeds/ (the data of the tables listed in 'seedData'). Each is synchronized on its own."
+      "description": "Directorio raíz de salida. Contiene schema/app/ (un script por objeto declarado), schema/dependencies/ (los objetos requeridos por sus dependencias) y seeds/ (scripts de inserción para las tablas de seedData). Los directorios schema/ y seeds/ se sincronizan por separado."
     },
     "databaseObjects": {
       "type": "object",
-      "description": "Objects the project uses directly, by schema: { \"GL\": [\"Journal\"] }. They are the starting point: the objects they depend on are added automatically and written under dependencies/. Together with 'seedData' and the entities of 'scaffoldConfig' there must be at least one object.",
+      "description": "Tablas y vistas que la aplicación usa directamente, agrupadas por esquema; por ejemplo, { \"GL\": [\"Journal\"] }. Son raíces de generación y se escriben en schema/app/. Sus dependencias se detectan automáticamente y se escriben en schema/dependencies/. Debe haber al menos un objeto seleccionado entre databaseObjects, seedData y scaffold.",
       "additionalProperties": {
         "type": "array",
         "items": { "type": "string", "minLength": 1 }
@@ -36,7 +36,7 @@
     },
     "excludeDatabaseObjects": {
       "type": "object",
-      "description": "Objects that already exist in the target database (created by other means), by schema: { \"Core\": [\"Branch\"] }. They are not generated and their dependencies are not followed.",
+      "description": "Tablas y vistas que ya existen en la base de destino, agrupadas por esquema; por ejemplo, { \"Core\": [\"Branch\"] }. No se generan ni se recorren sus dependencias.",
       "additionalProperties": {
         "type": "array",
         "items": { "type": "string", "minLength": 1 }
@@ -44,25 +44,73 @@
     },
     "seedData": {
       "type": "object",
-      "description": "Tables whose data is extracted into <outputDir>/seeds, by schema: { \"Core\": [\"Setup\"] }. Meant for small catalog tables the application needs populated (at most 50,000 rows each). The tables are also generated as declared objects. Rows are inserted parents first, following the foreign keys between seed tables.",
+      "description": "Tablas cuyos datos se exportan como scripts de inserción en seeds/, agrupadas por esquema; por ejemplo, { \"Core\": [\"Setup\"] }. Está pensado para tablas de catálogo pequeñas (hasta 50 000 filas por tabla). Las tablas también se incluyen como objetos de aplicación. Las filas se ordenan según las claves foráneas entre las tablas seleccionadas.",
       "additionalProperties": {
         "type": "array",
         "items": { "type": "string", "minLength": 1 }
       }
     },
-    "scaffoldConfig": {
-      "type": "string",
-      "description": "EF Core scaffold.config.json. Every table and view it lists is added to the declared database objects, so it is generated under app/ (together with its dependencies)."
+    "scaffold": {
+      "type": "array",
+      "description": "Configuraciones para ejecutar dotnet ef dbcontext scaffold. Cada elemento define un proyecto y un contexto EF Core independientes. Las tablas y vistas seleccionadas también se incluyen como objetos de aplicación para generar sus scripts DDL y dependencias. Si schemas se omite o está vacío, se seleccionan todas las tablas y vistas.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "projectPath", "startupProject", "outputDir", "contextDir", "contextName"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nombre descriptivo de esta configuración; se muestra en los mensajes del comando."
+          },
+          "projectPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Ruta al proyecto de destino o a su archivo .csproj, relativa al manifiesto."
+          },
+          "startupProject": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Ruta al proyecto de inicio o a su archivo .csproj, relativa al manifiesto."
+          },
+          "outputDir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directorio del proyecto de destino donde se generan las clases de entidad."
+          },
+          "contextDir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directorio del proyecto de destino donde se genera el DbContext."
+          },
+          "contextName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nombre de la clase DbContext que se generará."
+          },
+          "schemas": {
+            "type": "object",
+            "description": "Esquemas y tablas que se incluirán en el scaffold; por ejemplo, { \"Sales\": [\"Order\"] }. Una lista de tablas vacía selecciona todas las tablas y vistas del esquema indicado. Si se omite schemas o se proporciona un objeto vacío, se seleccionan todas las tablas y vistas de la base.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
     },
     "followForeignKeys": {
       "type": "boolean",
       "default": false,
-      "description": "Also generate the tables that foreign keys point to. By default those foreign keys are omitted, which keeps the schema small."
+      "description": "Si es true, incluye también las tablas referenciadas por claves foráneas de los objetos seleccionados. Por defecto es false y esas dependencias se omiten."
     },
     "includeTriggers": {
       "type": "boolean",
       "default": true,
-      "description": "Generate the triggers of the selected tables and views (and what they reference)."
+      "description": "Si es true, incluye los triggers asociados a las tablas y vistas seleccionadas, así como los objetos de los que dependen. Por defecto es true."
     }
   }
 }

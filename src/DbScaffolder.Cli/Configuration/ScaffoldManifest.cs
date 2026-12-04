@@ -4,8 +4,8 @@ using System.Text.Json;
 namespace DbScaffolder.Configuration;
 
 /// <summary>
-/// Contenido de <c>schema.manifest.json</c>. Las rutas son relativas al manifiesto. Ver
-/// <c>schema.manifest.schema.json</c>.
+/// Contenido de <c>database.manifest.json</c>. Las rutas son relativas al manifiesto. Ver
+/// <c>database.manifest.schema.json</c>.
 /// </summary>
 /// <remarks>
 /// Las propiedades opcionales usan <c>set</c> y no <c>init</c>: con el source generator de System.Text.Json una
@@ -36,7 +36,7 @@ internal sealed record ScaffoldManifest
 
     /// <summary>
     /// Objetos que el proyecto usa directamente, por esquema (<c>{ "GL": ["Journal"] }</c>), además de las
-    /// entidades de <see cref="ScaffoldConfig"/>. Son el punto de partida del cierre de dependencias.
+    /// entidades incluidas en <see cref="Scaffold"/>. Son el punto de partida del cierre de dependencias.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> DatabaseObjects { get; set; }
         = new Dictionary<string, IReadOnlyList<string>>();
@@ -55,9 +55,9 @@ internal sealed record ScaffoldManifest
         = new Dictionary<string, IReadOnlyList<string>>();
 
     /// <summary>
-    /// <c>scaffold.config.json</c> de EF Core: sus tablas y vistas se agregan a <see cref="DatabaseObjects"/> (van a <c>app/</c>).
+    /// Configuraciones para una herramienta externa que ejecuta <c>dotnet ef dbcontext scaffold</c>.
     /// </summary>
-    public string? ScaffoldConfig { get; set; }
+    public IReadOnlyList<EfScaffoldConfiguration> Scaffold { get; set; } = [];
 
     /// <summary>
     /// Si es <c>true</c>, también se generan las tablas a las que apuntan las claves foráneas (base más fiel y
@@ -66,6 +66,24 @@ internal sealed record ScaffoldManifest
     public bool FollowForeignKeys { get; set; }
 
     public bool IncludeTriggers { get; set; } = true;
+}
+
+internal sealed record EfScaffoldConfiguration
+{
+    public required string Name { get; init; }
+
+    public required string ProjectPath { get; init; }
+
+    public required string StartupProject { get; init; }
+
+    public required string OutputDir { get; init; }
+
+    public required string ContextDir { get; init; }
+
+    public required string ContextName { get; init; }
+
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Schemas { get; set; }
+        = new Dictionary<string, IReadOnlyList<string>>();
 }
 
 [JsonSourceGenerationOptions(

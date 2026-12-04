@@ -29,6 +29,16 @@ public sealed class ExceptionTranslatorTests
     }
 
     [Test]
+    public async Task EfScaffoldException_ExitsWith4AndItsMessage_ReturnsExpectedResult()
+    {
+        var failure = ExceptionTranslator.Translate(new EfScaffoldException("Could not run dotnet ef."));
+
+        await Assert.That(failure.ExitCode).IsEqualTo(ExitCode.ExternalToolError);
+        await Assert.That((int)failure.ExitCode).IsEqualTo(4);
+        await Assert.That(failure.Message).IsEqualTo("Could not run dotnet ef.");
+    }
+
+    [Test]
     public async Task Cancellation_ExitsWith3AsCancelled_ReturnsExpectedResult()
     {
         var plain = ExceptionTranslator.Translate(new OperationCanceledException());

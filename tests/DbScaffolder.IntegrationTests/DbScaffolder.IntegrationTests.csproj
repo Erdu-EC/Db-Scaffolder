@@ -32,7 +32,6 @@
         </MSBuild>
         <ItemGroup>
             <_StartupResolverFiles Include="$(_StartupResolverAssembly)" />
-            <_StartupResolverFiles Include="$([System.IO.Path]::ChangeExtension('$(_StartupResolverAssembly)', '.deps.json'))" />
             <_StartupResolverFiles Include="$([System.IO.Path]::ChangeExtension('$(_StartupResolverAssembly)', '.runtimeconfig.json'))" />
         </ItemGroup>
         <Copy SourceFiles="@(_StartupResolverFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />

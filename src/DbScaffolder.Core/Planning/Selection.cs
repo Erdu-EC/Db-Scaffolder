@@ -3,14 +3,20 @@ using DbScaffolder.Model;
 namespace DbScaffolder.Planning;
 
 /// <param name="Roots">
-/// Objetos que el proyecto usa directamente: los del manifiesto y las entidades de su scaffold config.
+/// Objetos que el proyecto usa directamente: los del manifiesto y las tablas seleccionadas en <c>scaffold</c>.
+/// </param>
+/// <param name="RootSchemas">Esquemas completos seleccionados por una entrada de <c>scaffold</c>.</param>
+/// <param name="IncludeAllScaffoldableObjects">
+/// Indica que una configuración sin filtros selecciona todos los objetos que EF puede escaffoldar.
 /// </param>
 /// <param name="Exclude">Objetos que ya existen en la base destino (creados por otro medio).</param>
 internal sealed record ResolutionOptions(
     IReadOnlyList<ObjectName> Roots,
     IReadOnlyList<ObjectName> Exclude,
     bool FollowForeignKeys,
-    bool IncludeTriggers
+    bool IncludeTriggers,
+    IReadOnlyList<string> RootSchemas,
+    bool IncludeAllScaffoldableObjects
 );
 
 internal enum SelectionReason

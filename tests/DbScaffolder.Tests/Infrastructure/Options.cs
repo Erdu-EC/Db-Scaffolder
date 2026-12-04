@@ -7,7 +7,13 @@ internal static class Options
 {
     public static ResolutionOptions Roots(params string[] roots)
     {
-        return new ResolutionOptions(Names(roots), [], FollowForeignKeys: false, IncludeTriggers: true);
+        return new ResolutionOptions(
+            Names(roots),
+            [],
+            FollowForeignKeys: false,
+            IncludeTriggers: true,
+            [],
+            IncludeAllScaffoldableObjects: false);
     }
 
     public static ResolutionOptions WithExclude(this ResolutionOptions options, params string[] names)

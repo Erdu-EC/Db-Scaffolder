@@ -137,6 +137,35 @@ public sealed class ScriptGeneratorTests
     }
 
     [Test]
+    public async Task ScaffoldSchema_SelectsAllTablesAndViewsAsAppScripts_LeavesDependenciesUnderDependencies()
+    {
+        var builder = new TestCatalog();
+        var account = builder.Table("App.Account");
+        var view = builder.View("App.Summary");
+        var dependency = builder.Table("dbo.Reference");
+        builder.References(view, dependency);
+        builder.Procedure("App.Refresh");
+
+        var catalog = builder.Build();
+        var details = new CatalogDetails();
+        details.Tables[DbObjectId.Object(account)] = Table();
+        details.Tables[DbObjectId.Object(dependency)] = Table();
+        details.Modules[DbObjectId.Object(view)] = new ModuleDefinition("CREATE VIEW App.Summary AS SELECT 1 AS One");
+        var diagnostics = new Diagnostics();
+        var options = Options.Roots() with { RootSchemas = ["App"] };
+        var plan = ScaffoldPlanner.Create(catalog, options, [], diagnostics);
+        var scripts = ScriptGenerator.Generate(plan, details, catalog, diagnostics)
+            .SchemaScripts
+            .Select(script => script.RelativePath)
+            .ToList();
+
+        await Assert.That(scripts).Contains("app/tables/001_App.Account.sql");
+        await Assert.That(scripts).Contains("app/views/002_App.Summary.sql");
+        await Assert.That(scripts).Contains("dependencies/tables/001_dbo.Reference.sql");
+        await Assert.That(scripts.Any(path => path.Contains("App.Refresh", StringComparison.Ordinal))).IsFalse();
+    }
+
+    [Test]
     public async Task Schemas_AreCreatedOnlyWhenMissingAndDboIsSkipped_ThrowsOrReportsExpectedFailure()
     {
         var statement = DdlWriter.CreateSchemas(["App", "O'Brien"]);
@@ -332,4 +361,5 @@ public sealed class ScriptGeneratorTests
             ["GroupId"],
             ["Id"]);
     }
+
 }

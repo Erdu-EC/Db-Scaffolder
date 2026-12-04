@@ -25,6 +25,42 @@ public sealed class DependencyResolverTests
     }
 
     [Test]
+    public async Task Resolve_SelectsTablesAndViewsFromScaffoldSchemasAsRoots()
+    {
+        var builder = new TestCatalog();
+        builder.Table("GL.Account");
+        builder.View("GL.Summary");
+        builder.Procedure("GL.Refresh");
+        builder.Table("Core.SystemUser");
+
+        var selection = DependencyResolver.Resolve(
+            builder.Build(),
+            Options.Roots() with { RootSchemas = ["GL"] },
+            new Diagnostics());
+
+        await Assert.That(Names(selection)).IsEquivalentTo(["GL.Account", "GL.Summary"]);
+        await Assert.That(selection.Objects.All(item => item.IsRoot)).IsTrue();
+    }
+
+    [Test]
+    public async Task Resolve_SelectsAllTablesAndViewsWhenScaffoldHasNoFilters()
+    {
+        var builder = new TestCatalog();
+        builder.Table("GL.Account");
+        builder.View("GL.Summary");
+        builder.Procedure("GL.Refresh");
+        builder.Table("Core.SystemUser");
+
+        var selection = DependencyResolver.Resolve(
+            builder.Build(),
+            Options.Roots() with { IncludeAllScaffoldableObjects = true },
+            new Diagnostics());
+
+        await Assert.That(Names(selection))
+            .IsEquivalentTo(["GL.Account", "GL.Summary", "Core.SystemUser"]);
+    }
+
+    [Test]
     public async Task Resolve_DoesNotSelectNorTraverseExcludedObjects_ThrowsOrReportsExpectedFailure()
     {
         var builder = new TestCatalog();

@@ -4,7 +4,7 @@ using DbScaffolder.Common;
 namespace DbScaffolder.Configuration;
 
 /// <summary>
-/// Lee <c>schema.manifest.json</c> a <see cref="ScaffoldManifest"/>, sin interpretar su contenido.
+/// Lee <c>database.manifest.json</c> a <see cref="ScaffoldManifest"/>, sin interpretar su contenido.
 /// </summary>
 internal static class ManifestReader
 {

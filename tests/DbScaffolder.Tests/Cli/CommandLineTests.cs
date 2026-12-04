@@ -9,6 +9,8 @@ internal sealed class CommandLineTests
     [Arguments("extract", Command.Extract)]
     [Arguments("CHECK", Command.Check)]
     [Arguments("plan", Command.Plan)]
+    [Arguments("scaffold", Command.Scaffold)]
+    [Arguments("sync", Command.Sync)]
     public async Task Parse_ReadsCommandAndManifest_ReturnsExpectedResult(string command, Command expected)
     {
         var commandLine = CommandLine.Parse([command, "-m", "schema.manifest.json"]);
@@ -21,7 +23,7 @@ internal sealed class CommandLineTests
     {
         var commandLine = CommandLine.Parse(["extract"]);
 
-        await Assert.That(commandLine).IsEqualTo(new CommandLine(Command.Extract, "schema.manifest.json"));
+        await Assert.That(commandLine).IsEqualTo(new CommandLine(Command.Extract, "database.manifest.json"));
     }
 
     [Test]
@@ -46,6 +48,16 @@ internal sealed class CommandLineTests
     {
         await Assert.That(CommandLine.Parse([])).IsNull();
         await Assert.That(CommandLine.Parse(["extract", "--help"])).IsNull();
+    }
+
+    [Test]
+    public async Task Usage_DistinguishesReadOnlyAndWritingCommands_ReturnsExpectedResult()
+    {
+        await Assert.That(CommandLine.Usage).Contains("Preview selected database objects");
+        await Assert.That(CommandLine.Usage).Contains("Does not write files");
+        await Assert.That(CommandLine.Usage).Contains("Generate and synchronize DDL and seed scripts");
+        await Assert.That(CommandLine.Usage).Contains("Regenerate EF Core entities and DbContexts");
+        await Assert.That(CommandLine.Usage).Contains("Run scaffold, then generate and synchronize the DDL and seed scripts");
     }
 
     [Test]
