@@ -1,107 +1,96 @@
 # DbScaffolder
 
-DbScaffolder genera scripts DDL de una base de datos de referencia para preparar bases de prueba, por ejemplo, en pruebas de integración. También puede extraer datos de tablas de catálogo seleccionadas. La herramienta admite **SQL Server** y **PostgreSQL** y solo lee de la base de referencia; para SQL Server solicita además una conexión de solo lectura.
+DbScaffolder ayuda a preparar bases de datos de prueba a partir de una base de referencia. Genera archivos con la estructura seleccionada y, si se desea, datos de catálogos pequeños para que los entornos de prueba partan de una base común y actualizada.
 
-## Descargar
+La herramienta consulta la base de referencia, pero no la modifica. Tampoco crea ni restaura por sí sola la base de destino: entrega los archivos necesarios para que el equipo los revise y los utilice en su proceso habitual.
 
-Descarga el archivo correspondiente a tu sistema operativo desde [Releases](https://github.com/Erdu-EC/Db-Scaffolder/releases):
+## ¿Para qué sirve?
 
-- Windows x64: `DbScaffolder-win-x64.zip`
-- Linux x64: `DbScaffolder-linux-x64.tar.gz`
+- Preparar la estructura de una base de pruebas sin reconstruirla manualmente.
+- Mantener en un solo lugar los cambios necesarios para actualizar esa estructura.
+- Incluir datos de catálogos seleccionados, como estados o tipos, cuando son necesarios para probar una aplicación.
+- Revisar qué archivos se generarían y comprobar si los existentes siguen al día.
 
-Son publicaciones autocontenidas: no necesitas instalar .NET. Descomprime el archivo y ejecuta `DbScaffolder.exe` en Windows o `./DbScaffolder` en Linux.
+DbScaffolder es útil para equipos que necesitan que sus entornos de desarrollo, pruebas e integración se parezcan entre sí y a la base de referencia.
 
-## Configurar
+## Compatibilidad
 
-Crea un archivo `database.manifest.json`. Las rutas del manifiesto son relativas a su ubicación. Este ejemplo selecciona una tabla de aplicación y una tabla pequeña de catálogo:
+Funciona con bases de datos **SQL Server** y **PostgreSQL**. Hay paquetes para **Windows x64** y **Linux x64** en [Releases](https://github.com/Erdu-EC/Db-Scaffolder/releases). No necesitas instalar .NET para ejecutar los paquetes publicados.
+
+## Cómo empezar
+
+1. Descarga y descomprime el paquete de tu sistema operativo desde [Releases](https://github.com/Erdu-EC/Db-Scaffolder/releases).
+2. Crea un archivo `database.manifest.json` en la carpeta desde la que ejecutarás la herramienta. Indica el motor, la conexión a la base de referencia, qué objetos quieres incluir y dónde guardar los resultados. Por ejemplo:
+
+   ```json
+   {
+     "databaseEngine": "SqlServer",
+     "connectionString": "%DB_REFERENCE%",
+     "outputDir": "generated",
+     "databaseObjects": {
+       "Sales": ["Order"]
+     },
+     "seedData": {
+       "Reference": ["OrderStatus"]
+     }
+   }
+   ```
+
+   En este ejemplo, `DB_REFERENCE` es una variable de entorno con la conexión. Usa `Postgres` para PostgreSQL. Reemplaza los esquemas y nombres de ejemplo por los de tu base de datos; la cuenta debe tener permiso para leer la base de referencia. Para más opciones, consulta el [esquema del manifiesto](database.manifest.schema.json).
+3. Abre una terminal en la carpeta donde descomprimiste la herramienta y ejecuta primero `plan` para revisar los objetos seleccionados. Después ejecuta `extract` para generar o actualizar los archivos:
+
+   ```sh
+   DbScaffolder plan --manifest ruta/al/database.manifest.json
+   DbScaffolder extract --manifest ruta/al/database.manifest.json
+   ```
+
+   En Windows, usa `DbScaffolder.exe` en lugar de `DbScaffolder`. Si el manifiesto está en la carpeta actual, puedes omitir `--manifest ruta/al/database.manifest.json`.
+
+Los archivos aparecen en la carpeta indicada por `outputDir`: `schema/app` contiene los objetos seleccionados, `schema/dependencies` las dependencias necesarias y `seeds` los datos de las tablas indicadas en `seedData`. `extract` sincroniza esas carpetas y puede eliminar de ellas archivos generados que ya no correspondan a la configuración; revisa los cambios antes de incorporarlos al proyecto.
+
+Para usos habituales:
+
+- `plan` muestra una vista previa sin escribir archivos.
+- `check` comprueba si los archivos actuales coinciden con la base; no los modifica y devuelve código `1` si encuentra diferencias.
+- `extract` genera o actualiza los scripts DDL y los datos seleccionados.
+- `scaffold` genera o regenera las clases de entidades y el `DbContext` de EF Core a partir de la base de referencia.
+- `sync` ejecuta `scaffold` y después actualiza los scripts DDL y datos.
+
+## Generar entidades y DbContext de EF Core
+
+Si tu aplicación usa EF Core, puedes pedir a DbScaffolder que genere también las clases C# de las entidades y el `DbContext`. Añade una configuración `scaffold` al manifiesto, además de la conexión:
 
 ```json
 {
   "databaseEngine": "SqlServer",
-  "connectionString": "Name=Integration",
-  "startupProject": "../MyApp/MyApp.csproj",
+  "connectionString": "%DB_REFERENCE%",
   "outputDir": "generated",
-  "databaseObjects": {
-    "Sales": ["Order"]
-  },
-  "seedData": {
-    "Reference": ["OrderStatus"]
-  },
   "scaffold": [
     {
-      "name": "Main API",
-      "projectPath": "../MyApp.Infrastructure",
-      "startupProject": "../MyApp.Api",
+      "name": "Mi aplicación",
+      "projectPath": "../MiApp.Infrastructure/MiApp.Infrastructure.csproj",
+      "startupProject": "../MiApp.Api/MiApp.Api.csproj",
       "outputDir": "Data/Entities/Generated",
       "contextDir": "Data/Context",
       "contextName": "ApplicationDbContext",
       "schemas": {
-        "Sales": ["Order", "OrderLine"],
-        "Reference": []
+        "Sales": ["Order", "OrderLine"]
       }
     }
-  ],
-  "followForeignKeys": false,
-  "includeTriggers": true
+  ]
 }
 ```
 
-Configura `ConnectionStrings:Integration` en la configuración del proyecto indicado por `startupProject`. Para resolver `Name=`, DbScaffolder construye el proyecto e invoca su punto de entrada hasta que se construye el host, siguiendo el patrón de EF Tools; obtiene `IConfiguration` de los servicios de ese host, por lo que también se respetan User Secrets, proveedores personalizados y la configuración que agregue la propia aplicación. La resolución se ejecuta en un proceso auxiliar administrado, así el CLI puede conservar NativeAOT; el host no se inicia ni se ejecutan sus servicios en segundo plano. `startupProject` y el SDK de .NET solo se necesitan cuando `Name=` debe resolverse desde la configuración del proyecto: una cadena literal o una variable `ConnectionStrings__<clave>` no necesita el SDK. También puedes poner la cadena directamente en `connectionString`; las variables con formato `%NOMBRE_VARIABLE%` se expanden. Evita guardar credenciales en el manifiesto o en el control de versiones.
+`projectPath` indica el proyecto donde se guardará el código generado y `startupProject` el proyecto de inicio de la aplicación. Ambas rutas son relativas al manifiesto; `outputDir` y `contextDir` son carpetas dentro del proyecto indicado por `projectPath`. En `schemas`, especifica las tablas que quieres generar. Si omites `schemas` o lo dejas vacío, se seleccionan todas las tablas y vistas de la base; una lista de tablas vacía para un esquema selecciona todo ese esquema.
 
-`databaseEngine` debe ser `SqlServer` o `Postgres`. Declara al menos un objeto entre `databaseObjects`, `seedData` y los objetos seleccionados por `scaffold`. Para validar la configuración y las opciones disponibles, consulta [`database.manifest.schema.json`](database.manifest.schema.json).
-
-### Selección de objetos
-
-- `databaseObjects` indica por esquema las tablas o vistas que usa directamente tu aplicación. Sus dependencias se detectan automáticamente.
-- `excludeDatabaseObjects` declara objetos que ya existen en el destino. No se generan ni se recorren sus dependencias.
-- `seedData` selecciona tablas cuyos datos se exportan como scripts de inserción; está pensado para catálogos pequeños (hasta 50.000 filas por tabla). Esas tablas también se incluyen como objetos de aplicación. Las filas se ordenan según sus claves foráneas entre las tablas semilla.
-- `scaffold` acepta una lista de configuraciones para una herramienta externa que ejecute `dotnet ef dbcontext scaffold`. Cada entrada define el proyecto, contexto, rutas de salida y esquemas/tablas; una lista de tablas vacía selecciona todo el esquema, y omitir `schemas` selecciona todas las tablas y vistas. Los objetos seleccionados también se generan como objetos de aplicación en los scripts DDL. Las rutas `projectPath` y `startupProject` son relativas al manifiesto.
-- `followForeignKeys` (por defecto `false`) incluye también las tablas referenciadas por claves foráneas.
-- `includeTriggers` (por defecto `true`) incluye los triggers de las tablas y vistas seleccionadas, junto con los objetos que estos referencien.
-
-### Regenerar entidades de EF Core
-
-El comando `scaffold` ejecuta `dotnet ef dbcontext scaffold` una vez por cada elemento de `scaffold`. Requiere que `dotnet-ef` esté disponible para `dotnet`, que los proyectos tengan las dependencias de EF Core y del proveedor configuradas y que estén compilados, porque se usa `--no-build`. La cadena de conexión se toma de `connectionString`; si usa `Name=`, se resuelve desde el `startupProject` de cada configuración (o desde una variable `ConnectionStrings__<clave>`). Las rutas de `projectPath` y `startupProject` son relativas al manifiesto, mientras que `outputDir` y `contextDir` son relativas al proyecto de destino. Este comando regenera código fuente; no genera los scripts DDL de `outputDir` del manifiesto.
+Ejecuta `scaffold` para generar solo el código EF Core:
 
 ```sh
-DbScaffolder scaffold --manifest path/to/database.manifest.json
+DbScaffolder scaffold --manifest ruta/al/database.manifest.json
 ```
 
-El comando aplica `--force`, `--no-build` y `--no-onconfiguring`; si falla alguna ejecución, devuelve el código de salida `4`. No elimina archivos generados antiguos que ya no correspondan a los filtros actuales.
+Necesitas tener `dotnet-ef` disponible y los proyectos configurados con EF Core y el proveedor correspondiente (SQL Server o PostgreSQL), además de compilarlos previamente. DbScaffolder usa `--no-build` y reemplaza con `--force` los archivos generados en las carpetas indicadas; por eso conviene reservar esas carpetas para el código generado. Este comando no actualiza la carpeta de scripts indicada por `outputDir` en la raíz del manifiesto. Para regenerar el código EF Core y actualizar también esos scripts, usa `sync`.
 
-## Usar
+## Ten en cuenta
 
-Los comandos son explícitos: `plan` muestra una vista previa, `check` compara sin escribir, `extract` sincroniza los scripts DDL/datos, `scaffold` regenera el código EF Core y `sync` ejecuta ambos pasos de escritura. Ejecuta los comandos desde cualquier directorio. Si no indicas `--manifest`, se usa `database.manifest.json` en el directorio actual.
-
-Flujo habitual: usa `sync` para regenerar primero el código EF Core y luego sincronizar los scripts DDL y datos semilla en una sola operación. Si el paso de EF falla, los scripts no se actualizan; si el paso DDL falla, los cambios de código EF ya generados permanecen. En CI, usa `check` para detectar scripts desactualizados; no ejecuta `dotnet ef`.
-
-```sh
-# Vista previa del plan DDL, sin escribir archivos
-DbScaffolder plan
-
-# Regenerar los modelos EF Core (solo cuando sea necesario)
-DbScaffolder scaffold --manifest path/to/database.manifest.json
-
-# Regenerar modelos EF y sincronizar DDL/datos en una sola operación
-DbScaffolder sync --manifest path/to/database.manifest.json
-
-# Sincronizar los scripts DDL y datos semilla
-DbScaffolder extract --manifest path/to/database.manifest.json
-
-# Comprobar en CI si los scripts están actualizados
-DbScaffolder check --manifest path/to/database.manifest.json
-```
-
-En Windows reemplaza `DbScaffolder` por `DbScaffolder.exe`. `-m` es la forma corta de `--manifest`. `extract` crea o actualiza los archivos y elimina únicamente los archivos generados que ya no correspondan a la configuración. La salida se organiza así:
-
-```text
-generated/
-├── schema/
-│   ├── app/            # objetos declarados por el proyecto
-│   └── dependencies/   # dependencias encontradas
-└── seeds/              # datos de las tablas de seedData
-```
-
-El prefijo numérico de cada archivo de esquema indica su ronda de dependencias. Los scripts de una misma ronda se distinguen por el nombre calificado del objeto. Los archivos de datos llevan el prefijo `S` (por ejemplo, `S001_App.Account.sql`) y sus rondas se calculan según sus claves foráneas.
-
-`check` no modifica archivos y devuelve el código de salida `1` si encuentra diferencias; sirve para comprobar los scripts en CI. `plan` muestra el plan sin leer las definiciones de los objetos ni escribir archivos. Usa `--help` para ver la ayuda, `-m` como forma corta de `--manifest` y `--color auto|always|never` para controlar el color de la salida.
+DbScaffolder solo lee la base de referencia: no crea ni modifica una base de destino. Los datos de las tablas seleccionadas en `seedData` se escriben en archivos, así que limita esa selección a catálogos pequeños y revisa el contenido antes de compartirlo o guardarlo en un repositorio. No guardes credenciales en el manifiesto; usa una variable de entorno o la configuración segura de tu proyecto. Ejecuta `DbScaffolder --help` para ver las opciones disponibles.
