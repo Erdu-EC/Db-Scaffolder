@@ -83,6 +83,10 @@ internal sealed record EfScaffoldConfiguration
 
     public required string ContextName { get; init; }
 
+    public string? EntityNamespace { get; set; }
+
+    public string? ContextNamespace { get; set; }
+
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Schemas { get; set; }
         = new Dictionary<string, IReadOnlyList<string>>();
 }

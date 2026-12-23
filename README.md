@@ -73,6 +73,8 @@ Si tu aplicación usa EF Core, puedes pedir a DbScaffolder que genere también l
       "outputDir": "Data/Entities/Generated",
       "contextDir": "Data/Context",
       "contextName": "ApplicationDbContext",
+      "entityNamespace": "MiApp.Infrastructure.Data.Entities",
+      "contextNamespace": "MiApp.Infrastructure.Data.Context",
       "schemas": {
         "Sales": ["Order", "OrderLine"]
       }
@@ -82,6 +84,8 @@ Si tu aplicación usa EF Core, puedes pedir a DbScaffolder que genere también l
 ```
 
 `projectPath` indica el proyecto donde se guardará el código generado y `startupProject` el proyecto de inicio que usa `dotnet ef`. Ambas rutas son relativas al manifiesto; `outputDir` y `contextDir` son carpetas dentro del proyecto indicado por `projectPath`. Para resolver `connectionString` con `Name=`, DbScaffolder usa primero el `startupProject` global del manifiesto; si no está definido, usa el `startupProject` de esta configuración. Así puedes resolver la conexión desde un AppHost de Aspire y mantener el proyecto API como startup de EF. En `schemas`, especifica las tablas que quieres generar. Si omites `schemas` o lo dejas vacío, se seleccionan todas las tablas y vistas de la base; una lista de tablas vacía para un esquema selecciona todo ese esquema.
+
+`entityNamespace` y `contextNamespace` son opcionales: permiten elegir por separado el namespace de las entidades y el del `DbContext`. Si se omiten, `dotnet ef` determina los namespaces según el proyecto y las carpetas de salida.
 
 Para resolver `Name=<clave>`, DbScaffolder sigue el patrón de EF Tools: invoca el entry point del startup, captura el host una vez construido y lee su `IConfiguration`; el proyecto de inicio es quien compone la configuración y sus fuentes. El host no se inicia. DbScaffolder usa por defecto el nombre del ensamblado del startup como identidad de aplicación, de modo que defaults como User Secrets busquen la configuración asociada al proyecto correcto. Los recursos de Aspire no se inician ni se provisionan en este proceso.
 

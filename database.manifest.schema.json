@@ -88,6 +88,16 @@
             "minLength": 1,
             "description": "Nombre de la clase DbContext que se generará."
           },
+          "entityNamespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Namespace opcional para las clases de entidad generadas."
+          },
+          "contextNamespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Namespace opcional para la clase DbContext generada."
+          },
           "schemas": {
             "type": "object",
             "description": "Esquemas y tablas que se incluirán en el scaffold; por ejemplo, { \"Sales\": [\"Order\"] }. Una lista de tablas vacía selecciona todas las tablas y vistas del esquema indicado. Si se omite schemas o se proporciona un objeto vacío, se seleccionan todas las tablas y vistas de la base.",

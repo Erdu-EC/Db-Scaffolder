@@ -72,6 +72,9 @@ internal static class ManifestValidator
             RequireValue(configuration.ContextDir, "contextDir");
             RequireValue(configuration.ContextName, "contextName");
 
+            RequireOptionalValue(configuration.EntityNamespace, "entityNamespace");
+            RequireOptionalValue(configuration.ContextNamespace, "contextNamespace");
+
             if (configuration.Schemas is null)
             {
                 throw new ConfigurationException("'scaffold.schemas' must be an object grouped by schema.");
@@ -179,6 +182,14 @@ internal static class ManifestValidator
         if (string.IsNullOrWhiteSpace(value))
         {
             throw new ConfigurationException($"Each 'scaffold' entry must define '{property}'.");
+        }
+    }
+
+    private static void RequireOptionalValue(string? value, string property)
+    {
+        if (value is not null && string.IsNullOrWhiteSpace(value))
+        {
+            throw new ConfigurationException($"'scaffold.{property}' must not be empty when specified.");
         }
     }
 }

@@ -20,6 +20,8 @@ internal sealed class EfScaffoldRunnerTests
             OutputDir = "Database/Entities/Generated",
             ContextDir = "Database/Context",
             ContextName = "ApplicationDbContext",
+            EntityNamespace = "MyApp.Data.Entities",
+            ContextNamespace = "MyApp.Data.Context",
             Schemas = new Dictionary<string, IReadOnlyList<string>>
             {
                 ["sales"] = ["Order", "OrderLine"],
@@ -51,6 +53,10 @@ internal sealed class EfScaffoldRunnerTests
             "Database/Context",
             "--context",
             "ApplicationDbContext",
+            "--namespace",
+            "MyApp.Data.Entities",
+            "--context-namespace",
+            "MyApp.Data.Context",
             "--force",
             "--no-build",
             "--no-onconfiguring",
@@ -89,6 +95,8 @@ internal sealed class EfScaffoldRunnerTests
                   "outputDir": "Database/Generated",
                   "contextDir": "Database/Context",
                   "contextName": "ContextB",
+                  "entityNamespace": "App.Data.Entities",
+                  "contextNamespace": "App.Data.Context",
                   "schemas": { "audit": [] }
                 }
               ]
@@ -110,6 +118,18 @@ internal sealed class EfScaffoldRunnerTests
         await Assert.That(processRunner.StartInfos[0].ArgumentList[0]).IsEqualTo("ef");
         await Assert.That(processRunner.StartInfos[0].ArgumentList[4])
             .IsEqualTo("Npgsql.EntityFrameworkCore.PostgreSQL");
+        await Assert.That(processRunner.StartInfos[0].ArgumentList)
+            .DoesNotContain("--namespace");
+        await Assert.That(processRunner.StartInfos[0].ArgumentList)
+            .DoesNotContain("--context-namespace");
+        await Assert.That(processRunner.StartInfos[1].ArgumentList)
+            .Contains("--namespace");
+        await Assert.That(processRunner.StartInfos[1].ArgumentList)
+            .Contains("App.Data.Entities");
+        await Assert.That(processRunner.StartInfos[1].ArgumentList)
+            .Contains("--context-namespace");
+        await Assert.That(processRunner.StartInfos[1].ArgumentList)
+            .Contains("App.Data.Context");
         await Assert.That(output.ToString()).Contains("A complete");
         await Assert.That(output.ToString()).Contains("B output");
         await Assert.That(error.ToString()).Contains("B error");

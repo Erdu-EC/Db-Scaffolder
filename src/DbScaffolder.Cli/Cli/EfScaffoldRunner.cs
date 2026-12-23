@@ -106,11 +106,25 @@ internal sealed class EfScaffoldRunner
             "--context-dir",
             configuration.ContextDir,
             "--context",
-            configuration.ContextName,
+            configuration.ContextName
+        };
+
+        if (configuration.EntityNamespace is not null)
+        {
+            arguments.Add("--namespace");
+            arguments.Add(configuration.EntityNamespace);
+        }
+
+        if (configuration.ContextNamespace is not null)
+        {
+            arguments.Add("--context-namespace");
+            arguments.Add(configuration.ContextNamespace);
+        }
+
+        arguments.AddRange([
             "--force",
             "--no-build",
-            "--no-onconfiguring"
-        };
+            "--no-onconfiguring"]);
 
         foreach (var (schema, tables) in configuration.Schemas)
         {
